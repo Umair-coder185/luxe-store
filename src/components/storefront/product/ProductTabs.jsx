@@ -3,13 +3,49 @@
 import { useState } from "react";
 import ProductDescriptionRenderer from "./ProductDescriptionRenderer";
 
-export default function ProductTabs({ description, attributes, variants }) {
-  const [activeTab, setActiveTab] = useState("description");
+function ChevronIcon({ isOpen }) {
+  return (
+    <svg
+      className={`w-4 h-4 text-neutral-900 shrink-0 transition-transform duration-200 ${
+        isOpen ? "rotate-180" : ""
+      }`}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <polyline points="6 9 12 15 18 9" />
+    </svg>
+  );
+}
+
+export default function ProductTabs({
+  productName,
+  description,
+  attributes,
+  variants,
+}) {
+  // Open DESCRIPTION by default (matches Screenshot 2); user can collapse/expand any row
+  const [openSections, setOpenSections] = useState({
+    description: true,
+    condition: false,
+    authenticity: false,
+    shipping: false,
+  });
+
+  const toggleSection = (key) => {
+    setOpenSections((prev) => ({
+      ...prev,
+      [key]: !prev[key],
+    }));
+  };
 
   const hasAttributes = attributes && Object.keys(attributes).length > 0;
   const hasVariants = variants && variants.length > 0;
 
-  // Extract unique sizes and colors if variants exist
   const sizes = hasVariants
     ? Array.from(new Set(variants.map((v) => v.size).filter(Boolean)))
     : [];
@@ -17,138 +53,151 @@ export default function ProductTabs({ description, attributes, variants }) {
     ? Array.from(new Set(variants.map((v) => v.color).filter(Boolean)))
     : [];
 
-  const tabs = [
-    { id: "description", label: "Description" },
-    { id: "additional_info", label: "Additional Information" },
-    { id: "delivery", label: "Delivery & Returns" },
-    { id: "reviews", label: "Reviews (0)" },
-  ];
-
   return (
-    <div className="mt-16 md:mt-24 pt-10 border-t border-neutral-200" id="product-tabs">
-      {/* Tab Navigation */}
-      <div className="flex border-b border-neutral-200 overflow-x-auto hide-scrollbar gap-8 md:gap-12">
-        {tabs.map((tab) => (
-          <button
-            key={tab.id}
-            onClick={() => setActiveTab(tab.id)}
-            className={`pb-4 text-sm md:text-base tracking-wide font-medium transition-colors relative shrink-0 ${
-              activeTab === tab.id
-                ? "text-neutral-900 border-b-2 border-neutral-900 font-semibold"
-                : "text-neutral-500 hover:text-neutral-800"
-            }`}
-          >
-            {tab.label}
-          </button>
-        ))}
+    <div
+      id="product-tabs"
+      className="mt-8 border-t border-b border-neutral-300 divide-y divide-neutral-300"
+    >
+      {/* 1. DESCRIPTION */}
+      <div>
+        <button
+          type="button"
+          onClick={() => toggleSection("description")}
+          aria-expanded={openSections.description}
+          className="w-full py-5 flex items-center justify-between text-left cursor-pointer"
+        >
+          <span className="text-xs font-sans font-bold tracking-[0.22em] uppercase text-neutral-950">
+            Description
+          </span>
+          <ChevronIcon isOpen={openSections.description} />
+        </button>
+
+        {openSections.description && (
+          <div className="pb-6 pt-1 text-[14px] md:text-[15px] font-sans text-neutral-900 leading-[1.75] space-y-4">
+            {description ? (
+              <ProductDescriptionRenderer
+                content={description}
+                productName={productName}
+              />
+            ) : (
+              <p className="text-neutral-600">
+                {productName || "Authenticated luxury item."}
+              </p>
+            )}
+
+            {/* Inline Spec Lines (Material / Length / Dimensions if present in attributes) */}
+            {hasAttributes && (
+              <div className="space-y-2.5 pt-1">
+                {Object.entries(attributes).map(([key, value]) => {
+                  if (!value) return null;
+                  return (
+                    <p key={key} className="text-[14px] md:text-[15px] text-neutral-900">
+                      <span className="capitalize">{key}</span>: {value}
+                    </p>
+                  );
+                })}
+              </div>
+            )}
+
+            <div className="space-y-3 pt-1 text-[14px] md:text-[15px] text-neutral-900">
+              <p>
+                All measurements are approximate.
+                <br />
+                Includes certificate of authenticity.
+              </p>
+              <p>Authenticated in pristine / very good condition.</p>
+              <p className="leading-[1.7]">
+                Please note each piece in our curated collection undergoes rigorous multi-point inspection, the condition and specifications have been clearly noted, and the price reflects this.
+              </p>
+            </div>
+          </div>
+        )}
       </div>
 
-      {/* Tab Panels */}
-      <div className="py-8 md:py-12">
-        {/* Description Tab */}
-        {activeTab === "description" && (
-          <div className="animate-fadeIn">
-            {description ? (
-              <ProductDescriptionRenderer content={description} />
-            ) : (
-              <p className="text-neutral-500 text-sm italic">No description provided for this product.</p>
+      {/* 2. CONDITION */}
+      <div>
+        <button
+          type="button"
+          onClick={() => toggleSection("condition")}
+          aria-expanded={openSections.condition}
+          className="w-full py-5 flex items-center justify-between text-left cursor-pointer"
+        >
+          <span className="text-xs font-sans font-bold tracking-[0.22em] uppercase text-neutral-950">
+            Condition
+          </span>
+          <ChevronIcon isOpen={openSections.condition} />
+        </button>
+
+        {openSections.condition && (
+          <div className="pb-6 pt-1 text-[14px] md:text-[15px] font-sans text-neutral-900 leading-[1.75] space-y-3">
+            <p>
+              <strong>Condition Rating:</strong> Excellent / Very Good Condition.
+            </p>
+            <p>
+              Carefully inspected by our luxury specialists. Structure, hardware, and exterior finish are well-preserved with minimal signs of handling.
+            </p>
+            {sizes.length > 0 && (
+              <p>
+                <strong>Available Sizes:</strong> {sizes.join(", ")}
+              </p>
+            )}
+            {colors.length > 0 && (
+              <p>
+                <strong>Colorway:</strong> {colors.join(", ")}
+              </p>
             )}
           </div>
         )}
+      </div>
 
-        {/* Additional Information Tab */}
-        {activeTab === "additional_info" && (
-          <div className="max-w-3xl animate-fadeIn">
-            <dl className="divide-y divide-neutral-100 border-t border-b border-neutral-100 text-sm">
-              {sizes.length > 0 && (
-                <div className="py-3.5 grid grid-cols-1 sm:grid-cols-3 gap-1">
-                  <dt className="font-medium text-neutral-900">Available Sizes / Models</dt>
-                  <dd className="sm:col-span-2 text-neutral-600">{sizes.join(", ")}</dd>
-                </div>
-              )}
+      {/* 3. COMES WITH CERTIFICATE OF AUTHENTICITY */}
+      <div>
+        <button
+          type="button"
+          onClick={() => toggleSection("authenticity")}
+          aria-expanded={openSections.authenticity}
+          className="w-full py-5 flex items-center justify-between text-left cursor-pointer"
+        >
+          <span className="text-xs font-sans font-bold tracking-[0.22em] uppercase text-neutral-950 pr-4">
+            Comes With Certificate Of Authenticity
+          </span>
+          <ChevronIcon isOpen={openSections.authenticity} />
+        </button>
 
-              {colors.length > 0 && (
-                <div className="py-3.5 grid grid-cols-1 sm:grid-cols-3 gap-1">
-                  <dt className="font-medium text-neutral-900">Available Colors</dt>
-                  <dd className="sm:col-span-2 text-neutral-600">{colors.join(", ")}</dd>
-                </div>
-              )}
-
-              {hasAttributes &&
-                Object.entries(attributes).map(([key, value]) => {
-                  if (!value) return null;
-                  return (
-                    <div key={key} className="py-3.5 grid grid-cols-1 sm:grid-cols-3 gap-1">
-                      <dt className="font-medium text-neutral-900 capitalize">{key}</dt>
-                      <dd className="sm:col-span-2 text-neutral-600">{value}</dd>
-                    </div>
-                  );
-                })}
-
-              {!hasAttributes && sizes.length === 0 && colors.length === 0 && (
-                <p className="py-4 text-neutral-500 italic text-sm">No additional specifications available.</p>
-              )}
-            </dl>
+        {openSections.authenticity && (
+          <div className="pb-6 pt-1 text-[14px] md:text-[15px] font-sans text-neutral-900 leading-[1.75] space-y-3">
+            <p>
+              Every designer item is 100% guaranteed authentic and comes accompanied by an official Certificate of Authenticity.
+            </p>
+            <p>
+              Our in-house luxury authenticators verify materials, serial stamps, typography, stitching, and hardware engravings before any piece is listed, backed by a lifetime money-back authenticity guarantee.
+            </p>
           </div>
         )}
+      </div>
 
-        {/* Delivery & Returns Tab */}
-        {activeTab === "delivery" && (
-          <div className="max-w-3xl space-y-8 animate-fadeIn text-sm text-neutral-600 leading-relaxed">
-            <div>
-              <h4 className="text-base font-medium text-neutral-900 mb-2">1. Order Processing & Dispatch</h4>
-              <p>
-                All orders are carefully inspected, hand-packed in protective luxury packaging, and dispatched within 1–3 business days.
-                A dispatch confirmation with your private tracking code is issued the moment your parcel leaves our fulfillment center.
-              </p>
-            </div>
+      {/* 4. SHIPPING & RETURNS */}
+      <div>
+        <button
+          type="button"
+          onClick={() => toggleSection("shipping")}
+          aria-expanded={openSections.shipping}
+          className="w-full py-5 flex items-center justify-between text-left cursor-pointer"
+        >
+          <span className="text-xs font-sans font-bold tracking-[0.22em] uppercase text-neutral-950">
+            Shipping &amp; Returns
+          </span>
+          <ChevronIcon isOpen={openSections.shipping} />
+        </button>
 
-            <div>
-              <h4 className="text-base font-medium text-neutral-900 mb-2">2. Express Worldwide Delivery</h4>
-              <p className="mb-3">
-                We partner with dedicated courier networks (EMS / DHL Express) to provide end-to-end tracked transit directly to your door:
-              </p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs bg-neutral-50 p-4 rounded-lg border border-neutral-100">
-                <div className="flex justify-between py-1 border-b border-neutral-200/60">
-                  <span className="font-medium text-neutral-900">Domestic & Regional</span>
-                  <span>1 – 3 business days</span>
-                </div>
-                <div className="flex justify-between py-1 border-b border-neutral-200/60">
-                  <span className="font-medium text-neutral-900">United Kingdom & Europe</span>
-                  <span>2 – 5 business days</span>
-                </div>
-                <div className="flex justify-between py-1 border-b border-neutral-200/60">
-                  <span className="font-medium text-neutral-900">United States & Canada</span>
-                  <span>3 – 7 business days</span>
-                </div>
-                <div className="flex justify-between py-1 border-b border-neutral-200/60">
-                  <span className="font-medium text-neutral-900">Middle East & Rest of World</span>
-                  <span>4 – 8 business days</span>
-                </div>
-              </div>
-            </div>
-
-            <div>
-              <h4 className="text-base font-medium text-neutral-900 mb-2">3. 14-Day Returns & Exchanges</h4>
-              <p>
-                If your item doesn&apos;t meet your expectations or doesn&apos;t fit your handbag as desired, we offer a 14-day hassle-free return and exchange policy from the date of delivery.
-              </p>
-            </div>
-          </div>
-        )}
-
-        {/* Reviews Tab */}
-        {activeTab === "reviews" && (
-          <div className="max-w-3xl animate-fadeIn text-sm">
-            <div className="p-6 bg-neutral-50 rounded-xl border border-neutral-100 text-center space-y-2">
-              <div className="flex justify-center gap-1 text-neutral-300 text-lg">
-                <span>★</span><span>★</span><span>★</span><span>★</span><span>★</span>
-              </div>
-              <p className="font-medium text-neutral-800">There are no customer reviews yet.</p>
-              <p className="text-xs text-neutral-500 max-w-md mx-auto">
-                Only verified patrons who have purchased this luxury product are invited to submit authenticated reviews.
-              </p>
-            </div>
+        {openSections.shipping && (
+          <div className="pb-6 pt-1 text-[14px] md:text-[15px] font-sans text-neutral-900 leading-[1.75] space-y-3">
+            <p>
+              <strong>Dispatch &amp; Express Delivery:</strong> All orders are carefully hand-packed and dispatched within 1–3 business days via insured express courier with full tracking and signature on delivery.
+            </p>
+            <p>
+              <strong>Returns &amp; Exchanges:</strong> We offer a 14-day return and exchange policy from the date of delivery, provided the item is returned unworn in its original condition with all security tags and certificates attached.
+            </p>
           </div>
         )}
       </div>

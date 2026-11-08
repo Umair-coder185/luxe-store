@@ -50,7 +50,7 @@ const getDashboardStats = unstable_cache(
       Order.find()
         .sort({ createdAt: -1 })
         .populate('user', 'firstName lastName')
-        .select('orderNumber total status paymentStatus createdAt user')
+        .select('orderNumber total status paymentStatus createdAt user shippingAddress.fullName')
         .lean()
         .limit(5),
 
@@ -79,7 +79,9 @@ const getDashboardStats = unstable_cache(
         customer:
           [order.user?.firstName, order.user?.lastName]
             .filter(Boolean)
-            .join(' ') || 'Unknown',
+            .join(' ') ||
+          order.shippingAddress?.fullName ||
+          'Unknown',
         total: order.total,
         status: order.status,
         paymentStatus: order.paymentStatus || 'pending',

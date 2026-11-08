@@ -1,3 +1,4 @@
+import { redirect } from 'next/navigation';
 import { requireAdminSC } from '@/lib/auth/guards';
 import { getOrders } from '@/lib/queries/admin/orders';
 import OrderTable from '@/components/admin/orders/OrderTable';
@@ -9,7 +10,10 @@ export const metadata = {
 
 // Next.js SearchParams are passed to page components
 export default async function OrdersPage({ searchParams }) {
-  await requireAdminSC();
+  const { error, status: authStatus } = await requireAdminSC();
+  if (error) {
+    redirect(authStatus === 403 ? '/' : '/sign-in');
+  }
 
   const resolvedSearchParams = await searchParams;
   const search = resolvedSearchParams?.search || '';
@@ -37,7 +41,7 @@ export default async function OrdersPage({ searchParams }) {
               type="text"
               name="search"
               defaultValue={search}
-              placeholder="Search by order number..."
+              placeholder="Search by order #, email, customer name, or phone..."
               className="w-full rounded-xl border border-slate-300 px-4 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 transition-all"
             />
           </div>

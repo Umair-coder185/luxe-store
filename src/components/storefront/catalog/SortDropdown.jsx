@@ -14,25 +14,44 @@ export default function SortDropdown({ currentSort }) {
     } else {
       params.set("sort", e.target.value);
     }
-    // Reset page to 1 on sort change
     params.delete("page");
-    router.push(`${pathname}?${params.toString()}`);
+    const qs = params.toString();
+    router.push(qs ? `${pathname}?${qs}` : pathname);
   };
 
   return (
-    <div className="flex items-center space-x-3">
-      <label htmlFor="sort" className="text-sm text-neutral-500">Sort by</label>
-      <select 
-        id="sort" 
-        value={currentSort || "newest"}
-        onChange={handleSortChange}
-        className="text-sm border-b border-neutral-300 py-1 pr-6 focus:outline-none focus:border-neutral-900 bg-transparent cursor-pointer"
-      >
-        <option value="newest">Newest</option>
-        <option value="price-asc">Price: Low to High</option>
-        <option value="price-desc">Price: High to Low</option>
-        <option value="name-asc">Name: A–Z</option>
-      </select>
+    <div className="flex items-center space-x-2.5">
+      <label htmlFor="sort" className="text-[13px] text-neutral-400 font-normal">
+        Sort by
+      </label>
+      <div className="relative flex items-center">
+        <select
+          id="sort"
+          value={currentSort || "newest"}
+          onChange={handleSortChange}
+          className="appearance-none text-[13px] text-neutral-900 font-normal py-1 pr-5 bg-transparent cursor-pointer focus:outline-none"
+        >
+          <option value="newest">Date, new to old</option>
+          <option value="date-asc">Date, old to new</option>
+          <option value="price-asc">Price, low to high</option>
+          <option value="price-desc">Price, high to low</option>
+          <option value="name-asc">Alphabetically, A-Z</option>
+        </select>
+        <svg
+          width="13"
+          height="13"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.6"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className="pointer-events-none absolute right-0 text-neutral-700"
+          aria-hidden="true"
+        >
+          <polyline points="6 9 12 15 18 9"></polyline>
+        </svg>
+      </div>
     </div>
   );
 }

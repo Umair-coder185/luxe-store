@@ -6,7 +6,6 @@ import Link from 'next/link';
 import ImageUploader from './ImageUploader';
 import VariantManager from './VariantManager';
 import AttributesManager from './AttributesManager';
-import ProductDescriptionRenderer from '@/components/storefront/product/ProductDescriptionRenderer';
 
 function slugify(text) {
   return (text || '')
@@ -16,6 +15,103 @@ function slugify(text) {
     .replace(/[\s_]+/g, '-')
     .replace(/-+/g, '-')
     .replace(/^-+|-+$/g, '');
+}
+
+function renderInlineFormatting(text) {
+  if (!text) return null;
+  const parts = text.split(/(\*\*[^*]+\*\*)/g);
+  return parts.map((part, idx) => {
+    if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+      return (
+        <strong
+          key={idx}
+          className="font-semibold text-[#1c1812] bg-[#f5efe2]/85 px-1.5 py-0.5 rounded-md border-b border-[#cfb374]"
+        >
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+    return part;
+  });
+}
+
+function renderDescriptionPreview(content) {
+  if (!content || !content.trim()) {
+    return (
+      <div className="py-8 text-center text-xs text-gray-400 italic">
+        No description content to preview. Paste your description or click &ldquo;✨ Generate Luxury Description&rdquo;.
+      </div>
+    );
+  }
+
+  const lines = content.split('\n');
+  const elements = [];
+  let keyIndex = 0;
+
+  for (let i = 0; i < lines.length; i++) {
+    const rawLine = lines[i];
+    const trimmed = rawLine.trim();
+
+    if (!trimmed) continue;
+
+    if (/^#{1,4}\s+/.test(trimmed) || (trimmed.endsWith(':') && trimmed.length <= 65 && !trimmed.includes('.'))) {
+      const cleanTitle = trimmed.replace(/^#{1,4}\s+/, '').replace(/:$/, '').trim();
+      elements.push(
+        <div
+          key={keyIndex++}
+          className="mt-5 mb-3 first:mt-0 flex items-center gap-3 py-2 px-3.5 rounded-r-xl border-l-4 border-[#b89348] bg-gradient-to-r from-[#f5efe2]/90 via-[#faf6ee]/50 to-transparent"
+        >
+          <span className="text-[#b89348] text-xs shrink-0">✦</span>
+          <h2 className="text-base md:text-lg font-heading font-normal text-[#1c1812] tracking-[0.04em]">
+            {renderInlineFormatting(cleanTitle)}
+          </h2>
+        </div>
+      );
+    } else if (trimmed.startsWith('✨ Pro Tip:') || trimmed.startsWith('Pro Tip:')) {
+      const tipText = trimmed.replace(/^✨?\s*Pro Tip:\s*/i, '');
+      elements.push(
+        <div key={keyIndex++} className="my-3 p-3.5 bg-amber-50/70 border-l-4 border-[#b89348] rounded-r-lg text-amber-950 text-xs leading-relaxed">
+          <span className="font-semibold block mb-0.5 text-[#7c5a1a] uppercase tracking-wider text-[11px]">
+            ✨ Styling & Sizing Pro Tip
+          </span>
+          {renderInlineFormatting(tipText || (lines[i + 1] ? lines[++i].trim() : ''))}
+        </div>
+      );
+    } else if (trimmed.startsWith('💼 Please note:') || trimmed.startsWith('Please note:') || trimmed.startsWith('Note:')) {
+      const noteText = trimmed.replace(/^💼?\s*Please note:\s*|^Note:\s*/i, '');
+      elements.push(
+        <div key={keyIndex++} className="my-3 p-3.5 bg-neutral-100/80 border-l-4 border-neutral-600 rounded-r-lg text-neutral-800 text-xs leading-relaxed">
+          <span className="font-semibold block mb-0.5 text-neutral-900 uppercase tracking-wider text-[11px]">
+            💼 Maison Care & Packaging Note
+          </span>
+          {renderInlineFormatting(noteText || (lines[i + 1] ? lines[++i].trim() : ''))}
+        </div>
+      );
+    } else if (/^([✅🧵🎯🌿🌟✨•\-*▪◆✔✓]|\d+[.)])\s+/.test(trimmed)) {
+      const match = trimmed.match(/^([✅🧵🎯🌿🌟✨•\-*▪◆✔✓]|\d+[.)])\s+(.*)$/);
+      const marker = match ? match[1] : '✓';
+      const text = match ? match[2] : trimmed;
+      elements.push(
+        <div
+          key={keyIndex++}
+          className="flex items-start gap-3 p-3 my-1.5 rounded-xl bg-gradient-to-br from-[#fcfaf5] via-white to-[#f6efe0]/70 border border-[#e7dcc6] text-xs text-neutral-700"
+        >
+          <span className="shrink-0 flex items-center justify-center w-6 h-6 rounded-md bg-[#f5efe2] border border-[#dccaa6] text-[#8c6928] text-[11px] font-bold">
+            {marker === '-' || marker === '•' || marker === '*' ? '✓' : marker}
+          </span>
+          <span className="pt-0.5 leading-relaxed">{renderInlineFormatting(text)}</span>
+        </div>
+      );
+    } else {
+      elements.push(
+        <p key={keyIndex++} className="text-xs text-neutral-700 leading-relaxed mb-2.5">
+          {renderInlineFormatting(trimmed)}
+        </p>
+      );
+    }
+  }
+
+  return <div className="space-y-1">{elements}</div>;
 }
 
 function generateDynamicLuxuryTemplate({ productName, brandName, categoryName }) {
@@ -704,13 +800,7 @@ export default function ProductForm({
                 </div>
               ) : (
                 <div className="w-full min-h-[220px] rounded-lg border border-gray-200 bg-white p-5 text-sm text-gray-800">
-                  {description && description.trim() ? (
-                    <ProductDescriptionRenderer content={description} />
-                  ) : (
-                    <div className="py-8 text-center text-xs text-gray-400 italic">
-                      No description content to preview. Paste your description or click &ldquo;✨ Generate Luxury Description&rdquo;.
-                    </div>
-                  )}
+                  {renderDescriptionPreview(description)}
                 </div>
               )}
 

@@ -20,9 +20,21 @@ const STATUS_STYLES = {
   cancelled: 'bg-gray-100 text-gray-500 ring-gray-500/10',
 };
 
-export default function OrderStatusControl({ orderId, currentStatus }) {
+export default function OrderStatusControl({
+  orderId,
+  currentStatus,
+  paymentStatus = 'pending',
+}) {
   const router = useRouter();
-  const allowedNext = ALLOWED_TRANSITIONS[currentStatus] || [];
+  const rawAllowedNext = ALLOWED_TRANSITIONS[currentStatus] || [];
+  const allowedNext = rawAllowedNext.filter((status) => {
+    if ((status === 'shipped' || status === 'delivered') && paymentStatus !== 'paid') {
+      return false;
+    }
+    return true;
+  });
+  const blockedByUnpaid =
+    rawAllowedNext.length > allowedNext.length && paymentStatus !== 'paid';
   
   const [selectedStatus, setSelectedStatus] = useState('');
   const [note, setNote] = useState('');
@@ -34,7 +46,11 @@ export default function OrderStatusControl({ orderId, currentStatus }) {
     return (
       <div className="rounded-lg border border-gray-200 bg-gray-50 p-6">
         <h3 className="text-sm font-medium text-gray-900 mb-2">Update Order Status</h3>
-        <p className="text-sm text-gray-500 mb-4">No further status changes are allowed.</p>
+        <p className="text-sm text-gray-500 mb-4">
+          {blockedByUnpaid
+            ? 'Shipping and delivery transitions are locked while payment is pending.'
+            : 'No further status changes are allowed.'}
+        </p>
         <div className="flex items-center gap-2">
           <span className="text-sm text-gray-600">Current Status:</span>
           <span className={`inline-flex px-2 py-0.5 rounded-full text-xs font-medium ring-1 ${STATUS_STYLES[currentStatus] || ''}`}>
@@ -96,6 +112,12 @@ export default function OrderStatusControl({ orderId, currentStatus }) {
         {error && (
           <div className="rounded-md bg-red-50 p-3 text-sm text-red-700">
             {error}
+          </div>
+        )}
+
+        {blockedByUnpaid && (
+          <div className="rounded-md bg-amber-50 border border-amber-200 p-3 text-xs text-amber-800">
+            Shipping and delivery transitions require verified payment (paid).
           </div>
         )}
 

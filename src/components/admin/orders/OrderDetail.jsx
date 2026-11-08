@@ -19,19 +19,19 @@ const STATUS_STYLES = {
 };
 
 export default function OrderDetail({ order }) {
-  const customerName = order.user 
-    ? `${order.user.firstName} ${order.user.lastName}`.trim() 
+  const customerName = order.user
+    ? `${order.user.firstName} ${order.user.lastName}`.trim()
     : order.shippingAddress?.fullName || 'Unknown';
-    
-  const customerEmail = order.user?.email || 'No email available';
-  
+
+  const customerEmail = order.user?.email || order.contactEmail || 'No email available';
+
   const paymentStyle = PAYMENT_STYLES[order.paymentStatus] || PAYMENT_STYLES.pending;
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
       {/* Left Column - Main Details */}
       <div className="lg:col-span-2 space-y-8">
-        
+
         {/* Items Section */}
         <div className="rounded-lg border border-gray-200 bg-white">
           <div className="border-b border-gray-200 px-6 py-4">
@@ -54,7 +54,7 @@ export default function OrderDetail({ order }) {
                       <span className="text-gray-400 text-xs">No image</span>
                     </div>
                   )}
-                  
+
                   <div className="flex flex-1 flex-col">
                     <div className="flex justify-between text-sm font-medium text-gray-900">
                       <h4>{item.name}</h4>
@@ -63,7 +63,7 @@ export default function OrderDetail({ order }) {
                     <div className="mt-1 text-sm text-gray-500">
                       {(item.size || item.color) && (
                         <p>
-                          {item.size && `Size: ${item.size}`} 
+                          {item.size && `Size: ${item.size}`}
                           {item.size && item.color && ' | '}
                           {item.color && `Color: ${item.color}`}
                         </p>
@@ -80,7 +80,7 @@ export default function OrderDetail({ order }) {
             </ul>
           </div>
         </div>
-        
+
         {/* Timeline Section */}
         <div className="rounded-lg border border-gray-200 bg-white">
           <div className="border-b border-gray-200 px-6 py-4">
@@ -118,23 +118,35 @@ export default function OrderDetail({ order }) {
 
       {/* Right Column - Sidebar */}
       <div className="space-y-8">
-        
+
         {/* Status Control */}
-        <OrderStatusControl orderId={order._id} currentStatus={order.status} />
+        <OrderStatusControl
+          orderId={order._id}
+          currentStatus={order.status}
+          paymentStatus={order.paymentStatus}
+        />
 
         {/* Customer & Shipping */}
         <div className="rounded-lg border border-gray-200 bg-white p-6 space-y-6">
           <div>
-            <h3 className="text-sm font-medium text-gray-900 mb-3">Customer</h3>
+            <div className="flex items-center justify-between mb-3">
+              <h3 className="text-sm font-medium text-gray-900">Customer</h3>
+              <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-gray-100 text-gray-700">
+                {order.user ? 'Registered' : 'Guest'}
+              </span>
+            </div>
             <p className="text-sm text-gray-600">{customerName}</p>
             <p className="text-sm text-gray-600">{customerEmail}</p>
           </div>
-          
+
           <div className="border-t border-gray-100 pt-6">
             <h3 className="text-sm font-medium text-gray-900 mb-3">Shipping Address</h3>
             <address className="text-sm text-gray-600 not-italic">
               <p>{order.shippingAddress?.fullName}</p>
               <p>{order.shippingAddress?.street}</p>
+              {order.shippingAddress?.addressLine2 && (
+                <p>{order.shippingAddress.addressLine2}</p>
+              )}
               <p>{order.shippingAddress?.city}{order.shippingAddress?.state ? `, ${order.shippingAddress.state}` : ''} {order.shippingAddress?.zip}</p>
               <p>{order.shippingAddress?.country}</p>
               <p className="mt-2 text-gray-500">Phone: {order.shippingAddress?.phone}</p>
@@ -145,7 +157,7 @@ export default function OrderDetail({ order }) {
         {/* Summary & Totals */}
         <div className="rounded-lg border border-gray-200 bg-white p-6">
           <h3 className="text-sm font-medium text-gray-900 mb-4">Summary</h3>
-          
+
           <dl className="space-y-3 text-sm text-gray-600 mb-6 border-b border-gray-100 pb-6">
             <div className="flex justify-between">
               <dt>Subtotal</dt>

@@ -7,7 +7,7 @@ import { updateOrderStatusSchema } from '@/lib/validation/order';
 export async function GET(request, { params }) {
   const auth = await requireAdmin(request);
   if (auth.error) {
-    return NextResponse.json({ error: auth.error }, { status: auth.status });
+    return auth.error;
   }
 
   try {
@@ -26,7 +26,7 @@ export async function GET(request, { params }) {
 export async function PATCH(request, { params }) {
   const auth = await requireAdmin(request);
   if (auth.error) {
-    return NextResponse.json({ error: auth.error }, { status: auth.status });
+    return auth.error;
   }
 
   try {

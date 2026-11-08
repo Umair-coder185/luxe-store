@@ -1,6 +1,7 @@
 import dbConnect from "@/lib/db";
 import Category from "@/models/Category";
 import Product from "@/models/Product";
+import { getTaxonomyEntry } from "./categoryTree";
 
 export function serializeCategory(doc) {
   if (!doc) return null;
@@ -138,7 +139,25 @@ export async function getHomepageCategories(limit = 6, excludeNewArrivalCount = 
 export async function getCategoryBySlug(slug) {
   if (!slug) return null;
   await dbConnect();
-  
-  const doc = await Category.findOne({ slug, isActive: true }).lean();
-  return serializeCategory(doc);
+
+  const normalized = String(slug).trim().toLowerCase();
+  const doc = await Category.findOne({ slug: normalized, isActive: true }).lean();
+  if (doc) {
+    return serializeCategory(doc);
+  }
+
+  const taxonomyEntry = getTaxonomyEntry(normalized);
+  if (taxonomyEntry) {
+    return {
+      id: `taxonomy-${taxonomyEntry.slug}`,
+      name: taxonomyEntry.name,
+      slug: taxonomyEntry.slug,
+      description: null,
+      image: null,
+      productType: taxonomyEntry.productType,
+      parentSlug: taxonomyEntry.parentSlug,
+    };
+  }
+
+  return null;
 }

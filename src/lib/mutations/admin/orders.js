@@ -1,6 +1,7 @@
 import dbConnect from '@/lib/db';
 import Order from '@/models/Order';
 import mongoose from 'mongoose';
+import { releaseReservationsForOrder } from '@/lib/mutations/order/inventoryReservation';
 
 const ALLOWED_TRANSITIONS = {
   pending: ['processing', 'cancelled'],
@@ -34,6 +35,17 @@ export async function updateOrderStatus(id, { status, note }) {
       status: 409 
     };
   }
+
+  // Prevent unpaid orders from being accidentally marked as shipped or delivered
+  if (
+    (status === 'shipped' || status === 'delivered') &&
+    order.paymentStatus !== 'paid'
+  ) {
+    return {
+      error: `Cannot mark an unpaid order as '${status}'. Payment must be verified ('paid') before shipping or delivery.`,
+      status: 409,
+    };
+  }
   
   order.status = status;
   order.statusHistory.push({
@@ -43,6 +55,10 @@ export async function updateOrderStatus(id, { status, note }) {
   });
   
   await order.save();
+
+  if (status === 'cancelled') {
+    await releaseReservationsForOrder(order._id, 'order_cancelled');
+  }
   
   return { success: true, order: order.toObject() };
 }

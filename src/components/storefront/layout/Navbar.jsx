@@ -15,35 +15,44 @@ export default async function Navbar() {
 
   return (
     <header className="sticky top-0 z-40 w-full bg-[#f5efe2] border-b border-[#d4af37]/55 shadow-[0_6px_20px_rgba(140,105,32,0.08)]">
+      {/* Tier 1 — Utility row: menu/search · centered logo · account actions */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex justify-between items-center h-20 relative">
-          {/* Mobile Menu */}
-          <div className="flex-1 flex items-center lg:hidden">
-            <MobileMenu navLinks={navLinks} />
+        <div className="grid grid-cols-[1fr_auto_1fr] items-center h-20 lg:h-[88px]">
+          {/* Left: mobile menu (mobile) / search (desktop) */}
+          <div className="flex items-center gap-3">
+            <div className="lg:hidden">
+              <MobileMenu navLinks={navLinks} />
+            </div>
+            <Link
+              href="/search"
+              className="hidden lg:inline-flex items-center gap-2 text-[11px] font-semibold tracking-[0.2em] uppercase text-neutral-800 hover:text-[#8c6920] transition-colors"
+              aria-label="Search"
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="8"></circle>
+                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+              </svg>
+              <span>Search</span>
+            </Link>
           </div>
 
-          {/* Luxury Brand Logo */}
-          <div className="flex-shrink-0 flex items-center justify-center lg:justify-start lg:w-56">
-            <Link href="/" className="group flex flex-col items-center lg:items-start">
-              <span className="text-3xl sm:text-[32px] font-serif tracking-[0.18em] bg-gradient-to-r from-[#7a5a18] via-[#b38b36] to-[#6b4e12] text-transparent bg-clip-text">
+          {/* Center: Luxury Brand Logo */}
+          <div className="flex items-center justify-center">
+            <Link href="/" className="group flex flex-col items-center">
+              <span className="text-[26px] sm:text-[34px] lg:text-[38px] font-serif tracking-[0.18em] leading-none bg-gradient-to-r from-[#7a5a18] via-[#b38b36] to-[#6b4e12] text-transparent bg-clip-text">
                 Depra Shop
               </span>
-              <span className="text-[9px] font-semibold tracking-[0.38em] uppercase text-[#8c6920] -mt-1 group-hover:text-neutral-900 transition-colors">
+              <span className="text-[9px] font-semibold tracking-[0.42em] uppercase text-[#8c6920] mt-1.5 group-hover:text-neutral-900 transition-colors">
                 Maison de Luxe
               </span>
             </Link>
           </div>
 
-          {/* Desktop Navigation */}
-          <div className="hidden lg:flex flex-1 justify-center h-full">
-            <DesktopNav navLinks={navLinks} />
-          </div>
-
-          {/* Actions */}
-          <div className="flex-1 flex items-center justify-end space-x-4 lg:space-x-6">
+          {/* Right: Actions */}
+          <div className="flex items-center justify-end gap-4 lg:gap-6">
             <Link
               href="/search"
-              className="w-9 h-9 rounded-full border border-[#b38b36]/45 bg-white/60 hover:bg-neutral-900 text-neutral-900 hover:text-[#f3dc99] transition-all flex items-center justify-center"
+              className="lg:hidden w-9 h-9 rounded-full border border-[#b38b36]/45 bg-white/60 hover:bg-neutral-900 text-neutral-900 hover:text-[#f3dc99] transition-all flex items-center justify-center"
               aria-label="Search"
             >
               <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -52,11 +61,16 @@ export default async function Navbar() {
               </svg>
             </Link>
 
-            <div className="hidden lg:flex items-center space-x-5 lg:space-x-6 border-l border-[#b38b36]/35 pl-5 lg:pl-6">
+            <div className="hidden lg:flex items-center gap-6">
               <CartWishlistNav isMobile={false} />
             </div>
           </div>
         </div>
+      </div>
+
+      {/* Tier 2 — Primary category navigation (desktop) */}
+      <div className="hidden lg:block relative border-t border-[#d4af37]/30">
+        <DesktopNav navLinks={navLinks} />
       </div>
     </header>
   );

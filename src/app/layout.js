@@ -3,11 +3,13 @@ import "./globals.css";
 import { SessionProvider } from '@/providers/SessionProvider';
 
 const montserrat = Montserrat({
+  weight: ["300", "400", "500", "600", "700"],
   subsets: ["latin"],
   variable: "--font-montserrat",
 });
 
 const playfair = Playfair_Display({
+  weight: ["400", "500", "600", "700"],
   subsets: ["latin"],
   variable: "--font-heading",
 });

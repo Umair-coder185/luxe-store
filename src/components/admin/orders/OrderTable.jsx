@@ -52,6 +52,8 @@ export default function OrderTable({ orders = [] }) {
             const customerName = order.user 
               ? `${order.user.firstName} ${order.user.lastName}`.trim() 
               : order.shippingAddress?.fullName || 'Unknown';
+            const customerEmail = order.user?.email || order.contactEmail || '';
+            const isGuest = !order.user;
             const dateStr = new Date(order.createdAt).toLocaleDateString();
 
             return (
@@ -60,7 +62,17 @@ export default function OrderTable({ orders = [] }) {
                   {order.orderNumber}
                 </td>
                 <td className="px-6 py-4 text-slate-600 font-medium whitespace-nowrap">
-                  {customerName}
+                  <div className="flex items-center gap-2">
+                    <span>{customerName}</span>
+                    {isGuest && (
+                      <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-semibold bg-slate-100 text-slate-600">
+                        Guest
+                      </span>
+                    )}
+                  </div>
+                  {customerEmail && (
+                    <div className="text-xs text-slate-400 font-normal">{customerEmail}</div>
+                  )}
                 </td>
                 <td className="px-6 py-4 text-slate-500 font-medium whitespace-nowrap">
                   {dateStr}

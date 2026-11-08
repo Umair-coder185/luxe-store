@@ -1,4 +1,4 @@
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import Link from 'next/link';
 import { requireAdminSC } from '@/lib/auth/guards';
 import { getOrderById } from '@/lib/queries/admin/orders';
@@ -9,7 +9,10 @@ export const metadata = {
 };
 
 export default async function OrderDetailPage({ params }) {
-  await requireAdminSC();
+  const { error, status } = await requireAdminSC();
+  if (error) {
+    redirect(status === 403 ? '/' : '/sign-in');
+  }
 
   const resolvedParams = await params;
   const order = await getOrderById(resolvedParams.id);

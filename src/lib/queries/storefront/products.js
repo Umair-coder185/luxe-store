@@ -4,6 +4,7 @@ import Category from "@/models/Category";
 import Brand from "@/models/Brand";
 import Collection from "@/models/Collection";
 import { resolvePricingForProducts, resolvePricingForSingleProduct } from "@/lib/pricing/resolveProductPricing";
+import { getCategoryTreeIds, resolveCategoryIdsForSlug, getTaxonomyEntry } from "@/lib/queries/storefront/categoryTree";
 
 export function serializeProductCard(doc) {
   if (!doc) return null;
@@ -61,70 +62,147 @@ export function serializeProductDetail(doc) {
 
 export async function getProducts(params) {
   await dbConnect();
-  
-  const filter = { isActive: true };
-  
-  if (params.category) {
-    const categoryDoc = await Category.findOne({ slug: params.category, isActive: true }).lean();
-    if (!categoryDoc) return { products: [], pagination: { totalItems: 0, totalPages: 0, page: params.page, limit: params.limit, hasPreviousPage: false, hasNextPage: false } };
-    filter.category = categoryDoc._id;
+
+  const andConditions = [{ isActive: true }];
+  const targetCategorySlug = params.subCategory || params.category || params.productType || null;
+
+  if (targetCategorySlug) {
+    const categoryIds = await resolveCategoryIdsForSlug(targetCategorySlug);
+    const taxEntry = getTaxonomyEntry(targetCategorySlug);
+
+    const categoryOrConditions = [];
+
+    if (categoryIds.length > 0) {
+      categoryOrConditions.push({ category: { $in: categoryIds } });
+    }
+
+    if (taxEntry?.nameRegex) {
+      const regex = new RegExp(`\\b${taxEntry.nameRegex}\\b`, "i");
+      categoryOrConditions.push({ name: { $regex: regex } });
+    }
+
+    if (categoryOrConditions.length === 1) {
+      andConditions.push(categoryOrConditions[0]);
+    } else if (categoryOrConditions.length > 1) {
+      andConditions.push({ $or: categoryOrConditions });
+    } else {
+      // Slug specified but no matching category IDs or keyword pattern exists -> match nothing
+      andConditions.push({ _id: null });
+    }
   }
-  
+
+  if (params.period === "week" || params.period === "month") {
+    const days = params.period === "week" ? 7 : 30;
+    andConditions.push({ createdAt: { $gte: new Date(Date.now() - days * 24 * 60 * 60 * 1000) } });
+  }
+
   if (params.brand) {
     const brandDoc = await Brand.findOne({ slug: params.brand, isActive: true }).lean();
-    if (!brandDoc) return { products: [], pagination: { totalItems: 0, totalPages: 0, page: params.page, limit: params.limit, hasPreviousPage: false, hasNextPage: false } };
-    filter.brand = brandDoc._id;
+    if (!brandDoc) {
+      return {
+        products: [],
+        pagination: {
+          totalItems: 0,
+          totalPages: 0,
+          page: params.page,
+          limit: params.limit,
+          hasPreviousPage: false,
+          hasNextPage: false,
+        },
+      };
+    }
+    andConditions.push({ brand: brandDoc._id });
   }
-  
+
   if (params.collection) {
     const now = new Date();
-    const collectionDoc = await Collection.findOne({ 
-      slug: params.collection, 
+    const collectionDoc = await Collection.findOne({
+      slug: params.collection,
       isActive: true,
       $and: [
         { $or: [{ startDate: null }, { startDate: { $exists: false } }, { startDate: { $lte: now } }] },
-        { $or: [{ endDate: null }, { endDate: { $exists: false } }, { endDate: { $gte: now } }] }
-      ]
+        { $or: [{ endDate: null }, { endDate: { $exists: false } }, { endDate: { $gte: now } }] },
+      ],
     }).lean();
-    if (!collectionDoc) return { products: [], pagination: { totalItems: 0, totalPages: 0, page: params.page, limit: params.limit, hasPreviousPage: false, hasNextPage: false } };
-    filter.collections = collectionDoc._id;
+    if (!collectionDoc) {
+      return {
+        products: [],
+        pagination: {
+          totalItems: 0,
+          totalPages: 0,
+          page: params.page,
+          limit: params.limit,
+          hasPreviousPage: false,
+          hasNextPage: false,
+        },
+      };
+    }
+    andConditions.push({ collections: collectionDoc._id });
   }
-  
+
   if (params.minPrice !== null || params.maxPrice !== null) {
-    filter.price = {};
-    if (params.minPrice !== null) filter.price.$gte = params.minPrice;
-    if (params.maxPrice !== null) filter.price.$lte = params.maxPrice;
+    const priceFilter = {};
+    if (params.minPrice !== null) priceFilter.$gte = params.minPrice;
+    if (params.maxPrice !== null) priceFilter.$lte = params.maxPrice;
+    andConditions.push({ price: priceFilter });
   }
-  
+
   if (params.availability === "in-stock") {
-    filter.stock = { $gt: 0 };
+    andConditions.push({ stock: { $gt: 0 } });
+  } else if (params.availability === "out-of-stock") {
+    andConditions.push({ stock: { $lte: 0 } });
   }
-  
+
+  if (params.size) {
+    const escapedSize = params.size.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    andConditions.push({
+      $or: [
+        { "variants.size": { $regex: `^${escapedSize}$`, $options: "i" } },
+        { "attributes.Size": { $regex: escapedSize, $options: "i" } },
+      ],
+    });
+  }
+
+  if (params.color) {
+    const escapedColor = params.color.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    andConditions.push({
+      $or: [
+        { "variants.color": { $regex: escapedColor, $options: "i" } },
+        { "attributes.Color": { $regex: escapedColor, $options: "i" } },
+        { "attributes.Colour": { $regex: escapedColor, $options: "i" } },
+        { name: { $regex: escapedColor, $options: "i" } },
+      ],
+    });
+  }
+
   if (params.q) {
-    const escapedQ = params.q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    filter.name = { $regex: escapedQ, $options: "i" };
+    const escapedQ = params.q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    andConditions.push({ name: { $regex: escapedQ, $options: "i" } });
   }
-  
+
+  const finalFilter = andConditions.length === 1 ? andConditions[0] : { $and: andConditions };
+
   let sortObj = { createdAt: -1 };
-  if (params.sort === "price-asc") sortObj = { price: 1, _id: 1 };
+  if (params.sort === "date-asc") sortObj = { createdAt: 1, _id: 1 };
+  else if (params.sort === "price-asc") sortObj = { price: 1, _id: 1 };
   else if (params.sort === "price-desc") sortObj = { price: -1, _id: 1 };
   else if (params.sort === "name-asc") sortObj = { name: 1, _id: 1 };
-  
+
   const skip = (params.page - 1) * params.limit;
-  
+
   const [docs, totalItems] = await Promise.all([
-    Product.find(filter)
+    Product.find(finalFilter)
       .sort(sortObj)
       .skip(skip)
       .limit(params.limit)
       .populate("brand", "name slug")
       .select("name slug price compareAtPrice images brand category collections stock isActive createdAt")
       .lean(),
-    Product.countDocuments(filter)
+    Product.countDocuments(finalFilter),
   ]);
-  
+
   const pricedDocs = await resolvePricingForProducts(docs);
-  
+
   return {
     products: pricedDocs.map(serializeProductCard),
     pagination: {
@@ -134,7 +212,7 @@ export async function getProducts(params) {
       totalPages: Math.ceil(totalItems / params.limit),
       hasPreviousPage: params.page > 1,
       hasNextPage: params.page * params.limit < totalItems,
-    }
+    },
   };
 }
 

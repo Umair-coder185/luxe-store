@@ -82,10 +82,51 @@ export async function getHomepageBrands(limit = 8) {
   return result;
 }
 
+const KNOWN_LUXURY_DESIGNERS = {
+  balenciaga: "Balenciaga",
+  "bottega-veneta": "Bottega Veneta",
+  chanel: "Chanel",
+  fendi: "Fendi",
+  gucci: "Gucci",
+  loewe: "Loewe",
+  "louis-vuitton": "Louis Vuitton",
+  "miu-miu": "Miu Miu",
+  prada: "Prada",
+  "saint-laurent": "Saint Laurent",
+  "christian-dior": "Christian Dior",
+  dior: "Dior",
+  "jimmy-choo": "Jimmy Choo",
+  "manolo-blahnik": "Manolo Blahnik",
+  cartier: "Cartier",
+  hermes: "Hermès",
+  "tiffany-co": "Tiffany & Co.",
+  "alexander-mcqueen": "Alexander McQueen",
+  zimmermann: "Zimmermann",
+  rolex: "Rolex",
+  "patek-philippe": "Patek Philippe",
+  "audemars-piguet": "Audemars Piguet",
+  omega: "Omega",
+};
+
 export async function getBrandBySlug(slug) {
   if (!slug) return null;
   await dbConnect();
-  
-  const doc = await Brand.findOne({ slug, isActive: true }).lean();
-  return serializeBrand(doc);
+
+  const normalized = String(slug).trim().toLowerCase();
+  const doc = await Brand.findOne({ slug: normalized, isActive: true }).lean();
+  if (doc) {
+    return serializeBrand(doc);
+  }
+
+  if (KNOWN_LUXURY_DESIGNERS[normalized]) {
+    return {
+      id: `designer-${normalized}`,
+      name: KNOWN_LUXURY_DESIGNERS[normalized],
+      slug: normalized,
+      description: null,
+      logo: null,
+    };
+  }
+
+  return null;
 }

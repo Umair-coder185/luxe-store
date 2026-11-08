@@ -16,8 +16,14 @@ export async function getOrders({ page = 1, limit = 20, search = '', status, pay
 
   const query = {};
 
-  if (search) {
-    query.orderNumber = { $regex: escapeRegex(search), $options: 'i' };
+  if (search && search.trim()) {
+    const safeRegex = { $regex: escapeRegex(search.trim()), $options: 'i' };
+    query.$or = [
+      { orderNumber: safeRegex },
+      { contactEmail: safeRegex },
+      { 'shippingAddress.fullName': safeRegex },
+      { 'shippingAddress.phone': safeRegex },
+    ];
   }
 
   if (status) query.status = status;
@@ -40,7 +46,8 @@ export async function getOrders({ page = 1, limit = 20, search = '', status, pay
       user: d.user ? { ...d.user, _id: d.user._id.toString() } : null,
       items: (d.items || []).map(item => ({
         ...item,
-        product: item.product ? item.product.toString() : null
+        product: item.product ? item.product.toString() : null,
+        variantId: item.variantId ? item.variantId.toString() : null,
       })),
       createdAt: d.createdAt.toISOString(),
       updatedAt: d.updatedAt.toISOString(),
@@ -69,7 +76,8 @@ export async function getOrderById(id) {
     user: order.user ? { ...order.user, _id: order.user._id.toString() } : null,
     items: (order.items || []).map(item => ({
       ...item,
-      product: item.product ? item.product.toString() : null
+      product: item.product ? item.product.toString() : null,
+      variantId: item.variantId ? item.variantId.toString() : null,
     })),
     createdAt: order.createdAt.toISOString(),
     updatedAt: order.updatedAt.toISOString(),

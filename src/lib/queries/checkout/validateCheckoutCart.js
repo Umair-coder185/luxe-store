@@ -1,6 +1,10 @@
 import dbConnect from '@/lib/db';
 import Product from '@/models/Product';
 import { resolvePricingForProducts } from '@/lib/pricing/resolveProductPricing';
+import {
+  buildSkuKey,
+  getActiveReservedMap,
+} from '@/lib/mutations/order/inventoryReservation';
 
 export async function validateCheckoutCart(cartItems) {
   await dbConnect();
@@ -8,14 +12,18 @@ export async function validateCheckoutCart(cartItems) {
   const productIds = [...new Set(cartItems.map((item) => item.productId))];
   
   // Lean query for performance, selecting fields needed for checkout and pricing resolution
-  const products = await Product.find({ _id: { $in: productIds } })
-    .select('_id name slug price compareAtPrice images isActive stock variants brand category collections')
-    .lean();
+  const [products, reservedMap] = await Promise.all([
+    Product.find({ _id: { $in: productIds } })
+      .select('_id name slug price compareAtPrice images isActive stock variants brand category collections')
+      .lean(),
+    getActiveReservedMap(productIds),
+  ]);
 
   // 1. Resolve authoritative pricing using central resolver
   const pricedProducts = await resolvePricingForProducts(products);
 
   const productMap = new Map(pricedProducts.map((p) => [p._id.toString(), p]));
+  const requestedPerSku = new Map();
   
   const result = {
     isValid: true,
@@ -90,7 +98,15 @@ export async function validateCheckoutCart(cartItems) {
       }
     }
 
-    if (authoritativeStock === 0) {
+    const skuKey = buildSkuKey(productId, variantId);
+    const activeReserved = reservedMap.get(skuKey) || 0;
+    const alreadyRequestedInCart = requestedPerSku.get(skuKey) || 0;
+    const availableStock = Math.max(
+      0,
+      Number(authoritativeStock || 0) - activeReserved - alreadyRequestedInCart
+    );
+
+    if (availableStock === 0) {
       lineItem.error = 'out_of_stock';
       result.isValid = false;
       result.errors.push({ productId, variantId, type: 'out_of_stock', message: 'Item is out of stock' });
@@ -98,19 +114,22 @@ export async function validateCheckoutCart(cartItems) {
       continue;
     }
 
-    if (quantity > authoritativeStock) {
+    if (quantity > availableStock) {
       lineItem.error = 'insufficient_stock';
       result.isValid = false;
-      result.errors.push({ productId, variantId, type: 'insufficient_stock', message: `Only ${authoritativeStock} available` });
+      result.errors.push({ productId, variantId, type: 'insufficient_stock', message: `Only ${availableStock} available` });
       result.items.push(lineItem);
       continue;
     }
 
+    requestedPerSku.set(skuKey, alreadyRequestedInCart + quantity);
+
     // Line item is valid
-    lineItem.lineTotal = lineItem.effectivePrice * lineItem.quantity;
-    result.subtotal += lineItem.lineTotal;
+    lineItem.lineTotal = Number((lineItem.effectivePrice * lineItem.quantity).toFixed(2));
+    result.subtotal = Number((result.subtotal + lineItem.lineTotal).toFixed(2));
     result.items.push(lineItem);
   }
 
   return result;
 }
+

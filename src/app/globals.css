@@ -8,6 +8,7 @@
   --color-neutral-900: #171717;
   --font-sans: var(--font-montserrat);
   --font-heading: var(--font-heading);
+  --font-serif: var(--font-heading);
   --font-logo: var(--font-logo);
 }
 
@@ -15,5 +16,17 @@
   html,
   body {
     @apply antialiased text-neutral-900 bg-white;
+    font-family: var(--font-montserrat), sans-serif;
+    font-size: 14px;
+    line-height: 1.65;
+    letter-spacing: 0.02em;
+  }
+
+  h1,
+  h2,
+  h3,
+  .font-heading,
+  .font-serif {
+    font-family: var(--font-heading), serif;
   }
 }

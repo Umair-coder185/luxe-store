@@ -18,6 +18,9 @@ export const COOKIES = Object.freeze({
 
   /** Guest session identifier for non-logged-in users. */
   GUEST_SESSION: 'ch_gs',
+
+  /** Scoped HttpOnly token granting read access to a newly created order confirmation. */
+  ORDER_CONFIRMATION: 'ch_oc',
 });
 
 /**
@@ -50,5 +53,14 @@ export const COOKIE_CONFIG = Object.freeze({
     sameSite: 'lax',
     path: '/',
     maxAge: 30 * 24 * 60 * 60,  // 30 days
+  },
+
+  /** Scoped order confirmation cookie options (HttpOnly — never accessible via localStorage/XSS). */
+  ORDER_CONFIRMATION: {
+    httpOnly: true,
+    secure: true,
+    sameSite: 'lax',
+    path: '/checkout',
+    maxAge: 60 * 60, // 1 hour
   },
 });

@@ -24,35 +24,6 @@ export async function generateMetadata({ params }) {
   };
 }
 
-function extractShortHighlights(description) {
-  if (!description) return [];
-  const lines = description.split("\n");
-  const highlights = [];
-  for (const line of lines) {
-    const trimmed = line.trim();
-    if (!trimmed || trimmed.startsWith("✨ Pro Tip") || trimmed.startsWith("💼 Please note")) {
-      continue;
-    }
-    const match = trimmed.match(/^([✅✓✔🧵🎯🌿🌟✨•\-*▪◆]|\d+[.)])\s+(.+)$/);
-    if (match && match[2]) {
-      const marker = match[1];
-      const icon =
-        marker === "-" ||
-        marker === "•" ||
-        marker === "*" ||
-        marker === "▪" ||
-        marker === "◆" ||
-        /^\d+[.)]$/.test(marker)
-          ? "✦"
-          : marker;
-      const cleanText = match[2].replace(/\*\*([^*]+)\*\*/g, "$1").trim();
-      highlights.push({ icon, text: cleanText });
-      if (highlights.length >= 5) break;
-    }
-  }
-  return highlights;
-}
-
 export default async function ProductPage({ params }) {
   const { slug } = await params;
   const product = await getProductBySlug(slug);
@@ -62,12 +33,14 @@ export default async function ProductPage({ params }) {
   }
 
   const isSoldOut = product.availability === "out-of-stock";
-  const shortHighlights = extractShortHighlights(product.description);
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 md:py-12">
-      {/* Breadcrumbs Navigation */}
-      <nav aria-label="Breadcrumb" className="mb-6 md:mb-10 text-xs md:text-sm text-neutral-500">
+      {/* Breadcrumbs Navigation (Trading In Style uppercase minimal breadcrumbs) */}
+      <nav
+        aria-label="Breadcrumb"
+        className="mb-6 md:mb-10 text-[11px] font-sans tracking-[0.14em] uppercase text-neutral-500"
+      >
         <ol className="flex items-center flex-wrap gap-2">
           <li>
             <Link href="/" className="hover:text-neutral-900 transition-colors">
@@ -80,7 +53,7 @@ export default async function ProductPage({ params }) {
               <li>
                 <Link
                   href={`/brands/${product.brand.slug || ""}`}
-                  className="hover:text-neutral-900 transition-colors capitalize"
+                  className="hover:text-neutral-900 transition-colors"
                 >
                   {product.brand.name}
                 </Link>
@@ -93,7 +66,7 @@ export default async function ProductPage({ params }) {
               <li>
                 <Link
                   href={`/categories/${product.category.slug || ""}`}
-                  className="hover:text-neutral-900 transition-colors capitalize"
+                  className="hover:text-neutral-900 transition-colors"
                 >
                   {product.category.name}
                 </Link>
@@ -101,7 +74,10 @@ export default async function ProductPage({ params }) {
               <li className="text-neutral-300">/</li>
             </>
           )}
-          <li className="text-neutral-900 font-medium truncate max-w-xs md:max-w-md" aria-current="page">
+          <li
+            className="text-neutral-900 font-medium truncate max-w-xs md:max-w-md"
+            aria-current="page"
+          >
             {product.name}
           </li>
         </ol>
@@ -114,23 +90,25 @@ export default async function ProductPage({ params }) {
           <ProductGallery images={product.images} productName={product.name} />
         </div>
 
-        {/* Right Column: Product Purchasing & Summary */}
+        {/* Right Column: Product Purchasing & Trading In Style Accordion */}
         <div className="w-full lg:w-5/12 flex flex-col">
           {/* Brand & Stock Status Badge */}
-          <div className="flex items-center justify-between mb-3">
+          <div className="flex items-center justify-between mb-2">
             {product.brand ? (
-              <span className="text-xs font-semibold tracking-widest uppercase text-neutral-500">
+              <span className="text-[11px] font-sans font-medium tracking-[0.22em] uppercase text-neutral-500">
                 {product.brand.name}
               </span>
-            ) : <span />}
+            ) : (
+              <span />
+            )}
 
             <div>
               {isSoldOut ? (
-                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-neutral-100 text-neutral-700">
+                <span className="inline-flex items-center px-2.5 py-0.5 text-[10px] font-sans font-medium tracking-[0.16em] uppercase bg-neutral-100 text-neutral-700">
                   Sold Out
                 </span>
               ) : (
-                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-50 text-emerald-800 border border-emerald-200/50">
+                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-sans font-medium tracking-[0.14em] uppercase bg-emerald-50 text-emerald-800 border border-emerald-200/50">
                   ● In Stock
                 </span>
               )}
@@ -138,12 +116,12 @@ export default async function ProductPage({ params }) {
           </div>
 
           {/* Product Title */}
-          <h1 className="text-2xl md:text-3xl font-light tracking-tight text-neutral-900 leading-snug">
+          <h1 className="text-2xl md:text-[28px] font-heading font-normal tracking-[0.03em] text-neutral-900 leading-snug">
             {product.name}
           </h1>
 
           {/* Price Component */}
-          <div className="my-2">
+          <div className="my-1.5">
             <ProductPrice
               price={product.price}
               compareAtPrice={product.compareAtPrice}
@@ -151,29 +129,7 @@ export default async function ProductPage({ params }) {
             />
           </div>
 
-          {/* Quick Key Highlights (Fancy Luxury Feature Bullet Points) */}
-          {shortHighlights.length > 0 && (
-            <div className="my-5 p-4 md:p-5 bg-gradient-to-br from-[#faf6ee] via-[#fcfaf5] to-[#f3ead8]/70 rounded-xl border border-[#e5d8be] shadow-2xs space-y-2.5">
-              <div className="flex items-center gap-2 border-b border-[#e8dec8] pb-2">
-                <span className="text-[#b89348] text-xs">✦</span>
-                <h2 className="text-xs font-semibold tracking-[0.16em] uppercase text-[#5a4622]">
-                  Key Luxury Highlights
-                </h2>
-              </div>
-              <ul className="space-y-2 text-xs md:text-[13px] text-[#2b261e] leading-relaxed pt-0.5">
-                {shortHighlights.map((hl, idx) => (
-                  <li key={idx} className="flex items-start gap-2.5">
-                    <span className="shrink-0 w-5 h-5 rounded-md bg-[#f2e8d5] border border-[#dccaa6] text-[#8c6928] flex items-center justify-center text-[11px] font-semibold mt-0.5">
-                      {hl.icon}
-                    </span>
-                    <span className="font-medium text-neutral-800">{hl.text}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-
-          {/* Purchase Actions (Variants, Quantity Stepper, Add to Cart, Wishlist, Delivery link, Share) */}
+          {/* Purchase Actions (Variants, Quantity Stepper, Add to Cart, Wishlist) */}
           <ProductPurchaseActions
             product={{
               id: String(product.id),
@@ -192,15 +148,16 @@ export default async function ProductPage({ params }) {
               })),
             }}
           />
+
+          {/* Trading In Style 4-Row Collapsible Accordion (DESCRIPTION, CONDITION, AUTHENTICITY, SHIPPING & RETURNS) */}
+          <ProductTabs
+            productName={product.name}
+            description={product.description}
+            attributes={product.attributes}
+            variants={product.variants}
+          />
         </div>
       </div>
-
-      {/* Full-Width Tabbed Section (Description, Additional Info, Delivery & Shipping, Reviews) */}
-      <ProductTabs
-        description={product.description}
-        attributes={product.attributes}
-        variants={product.variants}
-      />
 
       {/* Related Products Carousel / Grid */}
       <RelatedProducts productId={product.id} categorySlug={product.category?.slug} />
