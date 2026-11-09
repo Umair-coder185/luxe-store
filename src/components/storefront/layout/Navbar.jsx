@@ -14,7 +14,7 @@ export default async function Navbar() {
   }
 
   return (
-    <header className="sticky top-0 z-40 w-full bg-[#f5efe2] border-b border-[#d4af37]/55 shadow-[0_6px_20px_rgba(140,105,32,0.08)]">
+    <header className="sticky top-0 z-40 w-full bg-[#fcfbf8] border-b border-[#d4af37]/35 shadow-[0_4px_16px_rgba(140,105,32,0.05)]">
       {/* Tier 1 — Utility row: menu/search · centered logo · account actions */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-[1fr_auto_1fr] items-center h-20 lg:h-[88px]">

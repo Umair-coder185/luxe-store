@@ -65,12 +65,13 @@ export async function DELETE(request, { params }) {
     return NextResponse.json({ success: true });
   } catch (err) {
     console.error('[Admin Products API - DELETE]', err);
-    if (err.message === 'Product not found') {
-      return NextResponse.json({ error: err.message }, { status: 404 });
+    const message = err?.message || 'Failed to delete product';
+    if (message === 'Product not found') {
+      return NextResponse.json({ error: message }, { status: 404 });
     }
-    if (err.message.includes('Cannot delete product')) {
-      return NextResponse.json({ error: err.message }, { status: 409 });
+    if (message.includes('Cannot delete product') || message.toLowerCase().includes('order')) {
+      return NextResponse.json({ error: message }, { status: 409 });
     }
-    return NextResponse.json({ error: 'Failed to delete product' }, { status: 500 });
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }

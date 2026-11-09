@@ -29,6 +29,37 @@ export default function ProductTable({
   const [deleteError, setDeleteError] = useState(null);
   const [isOrderConflict, setIsOrderConflict] = useState(false);
   const [isDeactivating, setIsDeactivating] = useState(false);
+  const [cleaningPlaceholders, setCleaningPlaceholders] = useState(false);
+
+  async function handleCleanupPlaceholders() {
+    if (
+      !confirm(
+        'Are you sure you want to remove all dummy placeholder products (picsum photos)? Your ~25 real luxury products will be preserved.'
+      )
+    )
+      return;
+
+    setCleaningPlaceholders(true);
+    try {
+      const res = await fetch('/api/admin/products/cleanup-placeholders', {
+        method: 'POST',
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
+        alert(
+          `Successfully removed ${data.deletedCount} placeholder products! Remaining real products: ${data.remainingCount}`
+        );
+        router.refresh();
+      } else {
+        alert(data.error || 'Failed to remove placeholder products.');
+      }
+    } catch (err) {
+      console.error(err);
+      alert('Network error while cleaning placeholders.');
+    } finally {
+      setCleaningPlaceholders(false);
+    }
+  }
 
   // Sync filter changes to URL
   function applyFilters(newFilters = {}) {
@@ -94,13 +125,16 @@ export default function ProductTable({
       const data = await res.json().catch(() => ({}));
 
       if (!res.ok) {
-        if (res.status === 409 || (data.error && data.error.includes('order'))) {
+        const errorMsg = data.error || data.message || 'Failed to delete product.';
+        if (res.status === 409 || errorMsg.toLowerCase().includes('order')) {
           setIsOrderConflict(true);
           setDeleteError(
-            'Product cannot be permanently deleted because order history references it. Deactivate the Product instead.'
+            errorMsg.includes('Cannot delete')
+              ? errorMsg
+              : 'Product cannot be permanently deleted because order history references it. Deactivate the Product instead.'
           );
         } else {
-          setDeleteError(data.error || 'Failed to delete product.');
+          setDeleteError(errorMsg);
         }
         return;
       }
@@ -233,8 +267,8 @@ export default function ProductTable({
             </select>
           </div>
 
-          {/* Submit / Reset */}
-          <div className="flex items-center gap-2">
+          {/* Submit / Reset / Cleanup */}
+          <div className="flex items-center gap-2 flex-wrap">
             <button
               type="submit"
               className="px-4 py-2 bg-gray-900 hover:bg-gray-800 text-white text-xs font-semibold rounded-lg transition-colors"
@@ -248,6 +282,16 @@ export default function ProductTable({
                 className="px-3 py-2 border border-gray-300 text-gray-700 hover:bg-gray-100 text-xs font-medium rounded-lg transition-colors"
               >
                 Clear
+              </button>
+            )}
+            {total > 30 && (
+              <button
+                type="button"
+                onClick={handleCleanupPlaceholders}
+                disabled={cleaningPlaceholders}
+                className="px-3.5 py-2 bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-900 text-xs font-semibold rounded-lg transition-colors flex items-center gap-1.5 shrink-0"
+              >
+                <span>{cleaningPlaceholders ? 'Cleaning...' : '🧹 Remove Placeholders'}</span>
               </button>
             )}
           </div>
@@ -366,13 +410,12 @@ export default function ProductTable({
                       {/* Stock */}
                       <td className="px-6 py-4 whitespace-nowrap">
                         <span
-                          className={`inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-bold tracking-wide uppercase shadow-sm border ${
-                            isOutOfStock
+                          className={`inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-bold tracking-wide uppercase shadow-sm border ${isOutOfStock
                               ? 'bg-rose-500/10 text-rose-600 border-rose-500/20'
                               : product.stock < 10
-                              ? 'bg-amber-500/10 text-amber-600 border-amber-500/20'
-                              : 'bg-slate-100 text-slate-600 border-slate-200'
-                          }`}
+                                ? 'bg-amber-500/10 text-amber-600 border-amber-500/20'
+                                : 'bg-slate-100 text-slate-600 border-slate-200'
+                            }`}
                         >
                           {isOutOfStock ? 'Out of stock' : `${product.stock} in stock`}
                         </span>
@@ -381,11 +424,10 @@ export default function ProductTable({
                       {/* Status */}
                       <td className="px-6 py-4 whitespace-nowrap">
                         <span
-                          className={`inline-flex px-3 py-1 rounded-full text-[10px] font-bold tracking-wide uppercase shadow-sm border ${
-                            product.isActive
+                          className={`inline-flex px-3 py-1 rounded-full text-[10px] font-bold tracking-wide uppercase shadow-sm border ${product.isActive
                               ? 'bg-emerald-500/10 text-emerald-600 border-emerald-500/20'
                               : 'bg-slate-100 text-slate-500 border-slate-200'
-                          }`}
+                            }`}
                         >
                           {product.isActive ? 'Active' : 'Inactive'}
                         </span>

@@ -72,6 +72,7 @@ export default async function CollectionPage({ params, searchParams }) {
                 categories={categories}
                 brands={brands}
                 currentParams={validParams}
+                collectionName={entity.name}
               />
             </div>
           </aside>
@@ -95,6 +96,7 @@ export default async function CollectionPage({ params, searchParams }) {
                 categories={categories}
                 brands={brands}
                 currentParams={validParams}
+                collectionName={entity.name}
               />
             </MobileFilterWrapper>
 

@@ -61,9 +61,14 @@ export function serializeProductDetail(doc) {
 }
 
 export async function getProducts(params) {
-  await dbConnect();
+  try {
+    await dbConnect();
 
-  const andConditions = [{ isActive: true }];
+  const andConditions = [
+    { isActive: true },
+    { "images.0.url": { $not: /picsum\.photos/i } },
+    { name: { $not: /Signature Handbag$/i } },
+  ];
   const targetCategorySlug = params.subCategory || params.category || params.productType || null;
 
   if (targetCategorySlug) {
@@ -203,34 +208,53 @@ export async function getProducts(params) {
 
   const pricedDocs = await resolvePricingForProducts(docs);
 
-  return {
-    products: pricedDocs.map(serializeProductCard),
-    pagination: {
-      page: params.page,
-      limit: params.limit,
-      totalItems,
-      totalPages: Math.ceil(totalItems / params.limit),
-      hasPreviousPage: params.page > 1,
-      hasNextPage: params.page * params.limit < totalItems,
-    },
-  };
+    return {
+      products: pricedDocs.map(serializeProductCard),
+      pagination: {
+        page: params.page,
+        limit: params.limit,
+        totalItems,
+        totalPages: Math.ceil(totalItems / params.limit),
+        hasPreviousPage: params.page > 1,
+        hasNextPage: params.page * params.limit < totalItems,
+      },
+    };
+  } catch (error) {
+    console.error("[Storefront] getProducts error:", error?.message || error);
+    return {
+      products: [],
+      pagination: {
+        page: params?.page || 1,
+        limit: params?.limit || 12,
+        totalItems: 0,
+        totalPages: 0,
+        hasPreviousPage: false,
+        hasNextPage: false,
+      },
+    };
+  }
 }
 
 export async function getProductBySlug(slug) {
   if (!slug) return null;
-  await dbConnect();
-  
-  const normalizedSlug = String(slug).toLowerCase().trim();
-  const doc = await Product.findOne({ slug: normalizedSlug, isActive: true })
-    .populate("brand", "name slug")
-    .populate("category", "name slug")
-    .populate("collections", "name slug")
-    .lean();
+  try {
+    await dbConnect();
     
-  if (!doc) return null;
-  
-  const pricedDoc = await resolvePricingForSingleProduct(doc);
-  return serializeProductDetail(pricedDoc);
+    const normalizedSlug = String(slug).toLowerCase().trim();
+    const doc = await Product.findOne({ slug: normalizedSlug, isActive: true })
+      .populate("brand", "name slug")
+      .populate("category", "name slug")
+      .populate("collections", "name slug")
+      .lean();
+      
+    if (!doc) return null;
+    
+    const pricedDoc = await resolvePricingForSingleProduct(doc);
+    return serializeProductDetail(pricedDoc);
+  } catch (error) {
+    console.error(`[Storefront] getProductBySlug error for "${slug}":`, error?.message || error);
+    return null;
+  }
 }
 
 function extractShortDescription(description) {
@@ -254,161 +278,191 @@ function extractShortDescription(description) {
 }
 
 export async function getHeroSpecialOffers(limit = 5) {
-  await dbConnect();
+  try {
+    await dbConnect();
 
-  const docs = await Product.find({ isActive: true })
-    .sort({ createdAt: -1 })
-    .limit(36)
-    .populate("brand", "name slug")
-    .populate("category", "name slug")
-    .select(
-      "name slug description price compareAtPrice images brand category collections stock isActive createdAt"
-    )
-    .lean();
+    const docs = await Product.find({
+      isActive: true,
+      "images.0.url": { $not: /picsum\.photos/i },
+    })
+      .sort({ createdAt: -1 })
+      .limit(36)
+      .populate("brand", "name slug")
+      .populate("category", "name slug")
+      .select(
+        "name slug description price compareAtPrice images brand category collections stock isActive createdAt"
+      )
+      .lean();
 
-  if (!docs.length) return [];
+    if (!docs.length) return [];
 
-  const pricedDocs = await resolvePricingForProducts(docs);
+    const pricedDocs = await resolvePricingForProducts(docs);
 
-  const discounted = [];
-  const regular = [];
+    const discounted = [];
+    const regular = [];
 
-  for (const doc of pricedDocs) {
-    const hasPromo = Boolean(doc.pricing?.hasPromotion);
-    const hasCompareDiscount =
-      doc.compareAtPrice && doc.compareAtPrice > doc.price;
-    if (hasPromo || hasCompareDiscount) {
-      discounted.push(doc);
-    } else {
-      regular.push(doc);
+    for (const doc of pricedDocs) {
+      const hasPromo = Boolean(doc.pricing?.hasPromotion);
+      const hasCompareDiscount =
+        doc.compareAtPrice && doc.compareAtPrice > doc.price;
+      if (hasPromo || hasCompareDiscount) {
+        discounted.push(doc);
+      } else {
+        regular.push(doc);
+      }
     }
+
+    const selected = [...discounted, ...regular].slice(0, limit);
+
+    return selected.map((doc) => {
+      const card = serializeProductCard(doc);
+      const hasExistingDiscount =
+        Boolean(card.pricing?.hasPromotion) ||
+        (card.compareAtPrice && card.compareAtPrice > card.price);
+
+      return {
+        ...card,
+        compareAtPrice: hasExistingDiscount
+          ? card.compareAtPrice
+          : Math.round(card.price * 1.15),
+        category:
+          doc.category && doc.category.name
+            ? { name: doc.category.name, slug: doc.category.slug }
+            : null,
+        shortDescription: extractShortDescription(doc.description),
+      };
+    });
+  } catch (error) {
+    console.error("[Storefront] getHeroSpecialOffers error:", error?.message || error);
+    return [];
   }
-
-  const selected = [...discounted, ...regular].slice(0, limit);
-
-  return selected.map((doc) => {
-    const card = serializeProductCard(doc);
-    const hasExistingDiscount =
-      Boolean(card.pricing?.hasPromotion) ||
-      (card.compareAtPrice && card.compareAtPrice > card.price);
-
-    return {
-      ...card,
-      compareAtPrice: hasExistingDiscount
-        ? card.compareAtPrice
-        : Math.round(card.price * 1.15),
-      category:
-        doc.category && doc.category.name
-          ? { name: doc.category.name, slug: doc.category.slug }
-          : null,
-      shortDescription: extractShortDescription(doc.description),
-    };
-  });
 }
 
 export async function getNewArrivals(limit = 8) {
-  await dbConnect();
-  
-  const docs = await Product.find({ isActive: true })
-    .sort({ createdAt: -1 })
-    .limit(Math.min(limit, 24))
-    .populate("brand", "name slug")
-    .select("name slug price compareAtPrice images brand category collections stock isActive createdAt")
-    .lean();
+  try {
+    await dbConnect();
     
-  const pricedDocs = await resolvePricingForProducts(docs);
-  return pricedDocs.map(serializeProductCard);
-}
-
-export async function getHomepageHandbags(limit = 4, excludeNewArrivalCount = 8) {
-  await dbConnect();
-
-  const [handbagCategories, topNewArrivals] = await Promise.all([
-    Category.find({
+    const docs = await Product.find({
       isActive: true,
-      slug: {
-        $in: [
-          "women-handbags",
-          "handbags",
-          "bowler-style-mini-bags",
-          "belted-crossbody-bags",
-          "slouchy-hobo-totes",
-          "men-handbags",
-        ],
-      },
-    })
-      .select("_id slug")
-      .lean(),
-    Product.find({ isActive: true })
-      .sort({ createdAt: -1 })
-      .limit(excludeNewArrivalCount)
-      .select("_id")
-      .lean(),
-  ]);
-
-  if (!handbagCategories.length) return [];
-
-  const categoryIds = handbagCategories.map((c) => c._id);
-  const newArrivalIds = new Set(topNewArrivals.map((p) => p._id.toString()));
-
-  const docs = await Product.find({
-    isActive: true,
-    category: { $in: categoryIds },
-  })
-    .sort({ createdAt: -1 })
-    .limit(Math.min(limit + excludeNewArrivalCount, 24))
-    .populate("brand", "name slug")
-    .select("name slug price compareAtPrice images brand category collections stock isActive createdAt")
-    .lean();
-
-  const nonOverlapping = docs.filter((d) => !newArrivalIds.has(d._id.toString()));
-  const overlapping = docs.filter((d) => newArrivalIds.has(d._id.toString()));
-  const selectedDocs = [...nonOverlapping, ...overlapping].slice(0, limit);
-
-  const pricedDocs = await resolvePricingForProducts(selectedDocs);
-  return pricedDocs.map(serializeProductCard);
-}
-
-export async function getRelatedProducts({ currentProductId, categorySlug, limit = 4 }) {
-  await dbConnect();
-  
-  const filter = {
-    isActive: true,
-    _id: { $ne: currentProductId },
-  };
-  
-  let categoryId = null;
-  if (categorySlug) {
-    const categoryDoc = await Category.findOne({ slug: categorySlug, isActive: true }).lean();
-    if (categoryDoc) {
-      categoryId = categoryDoc._id;
-      filter.category = categoryId;
-    }
-  }
-  
-  const docs = await Product.find(filter)
-    .sort({ createdAt: -1 }) // Sort by newest since salesCount is not maintained yet
-    .limit(Math.min(limit, 12))
-    .populate("brand", "name slug")
-    .select("name slug price compareAtPrice images brand category collections stock isActive createdAt")
-    .lean();
-    
-  // If we didn't find enough in the same category, backfill with general products
-  if (docs.length < limit && categoryId) {
-    const additionalDocs = await Product.find({
-      isActive: true,
-      _id: { $nin: [currentProductId, ...docs.map(d => d._id)] }
+      "images.0.url": { $not: /picsum\.photos/i },
     })
       .sort({ createdAt: -1 })
-      .limit(limit - docs.length)
+      .limit(Math.min(limit, 24))
       .populate("brand", "name slug")
       .select("name slug price compareAtPrice images brand category collections stock isActive createdAt")
       .lean();
       
-    const pricedDocs = await resolvePricingForProducts([...docs, ...additionalDocs]);
+    const pricedDocs = await resolvePricingForProducts(docs);
     return pricedDocs.map(serializeProductCard);
+  } catch (error) {
+    console.error("[Storefront] getNewArrivals error:", error?.message || error);
+    return [];
   }
+}
+
+export async function getHomepageHandbags(limit = 4, excludeNewArrivalCount = 8) {
+  try {
+    await dbConnect();
+
+    const [handbagCategories, topNewArrivals] = await Promise.all([
+      Category.find({
+        isActive: true,
+        slug: {
+          $in: [
+            "women-handbags",
+            "handbags",
+            "bowler-style-mini-bags",
+            "belted-crossbody-bags",
+            "slouchy-hobo-totes",
+            "men-handbags",
+          ],
+        },
+      })
+        .select("_id slug")
+        .lean(),
+      Product.find({
+        isActive: true,
+        "images.0.url": { $not: /picsum\.photos/i },
+      })
+        .sort({ createdAt: -1 })
+        .limit(excludeNewArrivalCount)
+        .select("_id")
+        .lean(),
+    ]);
+
+    if (!handbagCategories.length) return [];
+
+    const categoryIds = handbagCategories.map((c) => c._id);
+    const newArrivalIds = new Set(topNewArrivals.map((p) => p._id.toString()));
+
+    const docs = await Product.find({
+      isActive: true,
+      "images.0.url": { $not: /picsum\.photos/i },
+      category: { $in: categoryIds },
+    })
+      .sort({ createdAt: -1 })
+      .limit(Math.min(limit + excludeNewArrivalCount, 24))
+      .populate("brand", "name slug")
+      .select("name slug price compareAtPrice images brand category collections stock isActive createdAt")
+      .lean();
+
+    const nonOverlapping = docs.filter((d) => !newArrivalIds.has(d._id.toString()));
+    const overlapping = docs.filter((d) => newArrivalIds.has(d._id.toString()));
+    const selectedDocs = [...nonOverlapping, ...overlapping].slice(0, limit);
+
+    const pricedDocs = await resolvePricingForProducts(selectedDocs);
+    return pricedDocs.map(serializeProductCard);
+  } catch (error) {
+    console.error("[Storefront] getHomepageHandbags error:", error?.message || error);
+    return [];
+  }
+}
+
+export async function getRelatedProducts({ currentProductId, categorySlug, limit = 4 }) {
+  try {
+    await dbConnect();
     
-  const pricedDocs = await resolvePricingForProducts(docs);
-  return pricedDocs.map(serializeProductCard);
+    const filter = {
+      isActive: true,
+      _id: { $ne: currentProductId },
+    };
+    
+    let categoryId = null;
+    if (categorySlug) {
+      const categoryDoc = await Category.findOne({ slug: categorySlug, isActive: true }).lean();
+      if (categoryDoc) {
+        categoryId = categoryDoc._id;
+        filter.category = categoryId;
+      }
+    }
+    
+    const docs = await Product.find(filter)
+      .sort({ createdAt: -1 }) // Sort by newest since salesCount is not maintained yet
+      .limit(Math.min(limit, 12))
+      .populate("brand", "name slug")
+      .select("name slug price compareAtPrice images brand category collections stock isActive createdAt")
+      .lean();
+      
+    // If we didn't find enough in the same category, backfill with general products
+    if (docs.length < limit && categoryId) {
+      const additionalDocs = await Product.find({
+        isActive: true,
+        _id: { $nin: [currentProductId, ...docs.map(d => d._id)] }
+      })
+        .sort({ createdAt: -1 })
+        .limit(limit - docs.length)
+        .populate("brand", "name slug")
+        .select("name slug price compareAtPrice images brand category collections stock isActive createdAt")
+        .lean();
+        
+      const pricedDocs = await resolvePricingForProducts([...docs, ...additionalDocs]);
+      return pricedDocs.map(serializeProductCard);
+    }
+      
+    const pricedDocs = await resolvePricingForProducts(docs);
+    return pricedDocs.map(serializeProductCard);
+  } catch (error) {
+    console.error("[Storefront] getRelatedProducts error:", error?.message || error);
+    return [];
+  }
 }

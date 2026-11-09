@@ -64,7 +64,7 @@ export default async function DesignersPage() {
       </div>
 
       {/* Alphabetical Quick Jump Navigation */}
-      <div className="sticky top-20 lg:top-[136px] z-20 bg-[#faf6ee]/95 backdrop-blur-sm border-y border-[#d4af37]/30 py-3 mb-12">
+      <div className="sticky top-20 lg:top-[136px] z-20 bg-[#fcfbf8]/95 backdrop-blur-sm border-y border-[#d4af37]/25 py-3 mb-12">
         <div className="flex flex-wrap items-center justify-center gap-1 sm:gap-2 text-xs font-medium tracking-wider">
           {alphabet.map((letter) => {
             const hasBrands = !!grouped[letter];

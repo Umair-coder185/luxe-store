@@ -66,7 +66,7 @@ export default function MobileMenu({ navLinks = [] }) {
 
           {/* Drawer */}
           <div
-            className="relative flex flex-col w-full max-w-sm bg-[#faf6ee] shadow-2xl h-full border-r border-[#d4af37]/30"
+            className="relative flex flex-col w-full max-w-sm bg-[#fdfcfb] shadow-2xl h-full border-r border-[#d4af37]/25"
             role="dialog"
             aria-modal="true"
             aria-label="Mobile Navigation"

@@ -4,9 +4,9 @@ export default function Footer() {
   const year = new Date().getFullYear();
 
   return (
-    <footer className="bg-[#f5efe2] text-neutral-900 border-t-2 border-[#d4af37]/60">
+    <footer className="bg-[#fcfbf8] text-neutral-900 border-t border-[#d4af37]/45">
       {/* Top Privé Newsletter & VIP Banner */}
-      <div className="border-b border-[#d4af37]/35 bg-[#ece2ce]/60">
+      <div className="border-b border-[#d4af37]/25 bg-[#f7f3eb]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 flex flex-col lg:flex-row items-center justify-between gap-8">
           <div className="text-center lg:text-left space-y-2 max-w-xl">
             <p className="text-[11px] tracking-[0.3em] uppercase text-[#8c6920] font-bold">

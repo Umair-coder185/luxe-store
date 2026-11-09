@@ -1,9 +1,10 @@
 "use client";
 
-import useWishlistStore, { selectIsWishlisted, selectWishlistHasHydrated } from "@/stores/storefront/wishlistStore";
+import { useIsMounted } from "@/hooks/useIsMounted";
+import useWishlistStore, { selectIsWishlisted } from "@/stores/storefront/wishlistStore";
 
 export default function WishlistButton({ product }) {
-  const isHydrated = useWishlistStore(selectWishlistHasHydrated);
+  const isMounted = useIsMounted();
   const isWishlisted = useWishlistStore(selectIsWishlisted(product.id));
   const toggleItem = useWishlistStore((state) => state.toggleItem);
 
@@ -18,11 +19,13 @@ export default function WishlistButton({ product }) {
     toggleItem(payload);
   };
 
-  if (!isHydrated) {
-    // Neutral stable state before hydration finishes
+  if (!isMounted) {
+    // Neutral stable state during SSR and initial hydration pass
     return (
       <button
         disabled
+        aria-pressed="false"
+        suppressHydrationWarning
         className="mt-3 w-full py-3 text-sm font-medium tracking-wide uppercase transition-colors flex items-center justify-center gap-2 border border-neutral-200 text-neutral-400 cursor-not-allowed"
       >
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
@@ -37,6 +40,7 @@ export default function WishlistButton({ product }) {
     <button
       onClick={handleToggle}
       aria-pressed={isWishlisted}
+      suppressHydrationWarning
       className={`
         mt-3 w-full py-3 text-sm font-medium tracking-wide uppercase transition-colors
         flex items-center justify-center gap-2 border
@@ -55,6 +59,7 @@ export default function WishlistButton({ product }) {
         strokeWidth="1.5" 
         strokeLinecap="round" 
         strokeLinejoin="round"
+        suppressHydrationWarning
       >
         <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
       </svg>

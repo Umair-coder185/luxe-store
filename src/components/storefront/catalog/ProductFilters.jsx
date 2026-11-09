@@ -77,6 +77,7 @@ export default function ProductFilters({
   categories = [],
   brands = [],
   currentParams = {},
+  collectionName = null,
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -106,29 +107,57 @@ export default function ProductFilters({
     currentParams.category ||
     currentParams.collection ||
     currentParams.productType ||
-    null;
+    (collectionName ? collectionName.toLowerCase().replace(/\s+/g, "-") : null);
 
   const taxonomyEntry = getTaxonomyEntry(activeSlug);
   const activeParentSlug = taxonomyEntry?.parentSlug || null;
 
-  // Sub-categories list tailored to current product type (or all if on general catalog)
-  const subCategoryOptions = activeParentSlug && SUBCATEGORIES_BY_PARENT[activeParentSlug]
-    ? SUBCATEGORIES_BY_PARENT[activeParentSlug]
-    : [
-      ...SUBCATEGORIES_BY_PARENT.bags,
-      ...SUBCATEGORIES_BY_PARENT.shoes,
-      ...SUBCATEGORIES_BY_PARENT.accessories,
-      ...SUBCATEGORIES_BY_PARENT.clothing,
+  // PRODUCT TYPE:
+  // "jo collection ka name hai wohi product type ho ga"
+  // When inside a specific collection/category, ONLY show that collection's product type and remove all other options.
+  const resolvedProductType = collectionName
+    ? { name: collectionName, slug: activeSlug || collectionName.toLowerCase().replace(/\s+/g, "-") }
+    : taxonomyEntry
+    ? { name: taxonomyEntry.name, slug: taxonomyEntry.slug }
+    : null;
+
+  const productTypesToShow = resolvedProductType
+    ? [resolvedProductType]
+    : PRODUCT_TYPES_LIST;
+
+  // CATEGORY:
+  // If inside a parent collection (e.g. Bags), CATEGORY should only show the relevant category
+  let categoriesToShow = categories;
+  if (activeParentSlug) {
+    const parentEntry = getTaxonomyEntry(activeParentSlug);
+    const parentName =
+      parentEntry?.name ||
+      (activeParentSlug.charAt(0).toUpperCase() + activeParentSlug.slice(1));
+    categoriesToShow = [
+      { id: activeParentSlug, name: parentName, slug: activeParentSlug },
     ];
+  } else if (!categoriesToShow || categoriesToShow.length === 0) {
+    categoriesToShow = PRODUCT_TYPES_LIST;
+  }
+
+  // Sub-categories list tailored to current product type (or all if on general catalog)
+  const subCategoryOptions =
+    activeParentSlug && SUBCATEGORIES_BY_PARENT[activeParentSlug]
+      ? SUBCATEGORIES_BY_PARENT[activeParentSlug]
+      : [
+          ...SUBCATEGORIES_BY_PARENT.bags,
+          ...SUBCATEGORIES_BY_PARENT.shoes,
+          ...SUBCATEGORIES_BY_PARENT.accessories,
+          ...SUBCATEGORIES_BY_PARENT.clothing,
+        ];
 
   const handleCollectionOrFilterNav = (targetSlug, paramKey) => {
     // If user is on a /collections/[slug] or /categories/[slug] route, navigate directly to /collections/[targetSlug]
     if (pathname.startsWith("/collections/") || pathname.startsWith("/categories/")) {
       if (activeSlug === targetSlug) {
-        updateFilter(paramKey, null);
-      } else {
-        router.push(`/collections/${targetSlug}`);
+        return;
       }
+      router.push(`/collections/${targetSlug}`);
     } else {
       const currentVal = currentParams[paramKey];
       updateFilter(paramKey, currentVal === targetSlug ? null : targetSlug);
@@ -143,9 +172,11 @@ export default function ProductFilters({
         isOpen={!!openSections.productType}
         onToggle={() => toggleSection("productType")}
       >
-        {PRODUCT_TYPES_LIST.map((type) => {
+        {productTypesToShow.map((type) => {
           const isSelected =
-            activeParentSlug === type.slug || currentParams.productType === type.slug;
+            resolvedProductType
+              ? true
+              : activeParentSlug === type.slug || currentParams.productType === type.slug;
           return (
             <label
               key={type.slug}
@@ -153,10 +184,11 @@ export default function ProductFilters({
               className="flex items-center gap-3 cursor-pointer py-0.5 group"
             >
               <span
-                className={`w-3.5 h-3.5 border flex items-center justify-center transition-colors ${isSelected
+                className={`w-3.5 h-3.5 border flex items-center justify-center transition-colors ${
+                  isSelected
                     ? "bg-neutral-900 border-neutral-900 text-white"
                     : "border-neutral-300 group-hover:border-neutral-600"
-                  }`}
+                }`}
               >
                 {isSelected && (
                   <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3">
@@ -165,8 +197,11 @@ export default function ProductFilters({
                 )}
               </span>
               <span
-                className={`text-[13px] ${isSelected ? "text-neutral-900 font-medium" : "text-neutral-600 group-hover:text-neutral-900"
-                  }`}
+                className={`text-[13px] ${
+                  isSelected
+                    ? "text-neutral-900 font-medium"
+                    : "text-neutral-600 group-hover:text-neutral-900"
+                }`}
               >
                 {type.name}
               </span>
@@ -181,8 +216,11 @@ export default function ProductFilters({
         isOpen={!!openSections.category}
         onToggle={() => toggleSection("category")}
       >
-        {(categories.length > 0 ? categories : PRODUCT_TYPES_LIST).map((cat) => {
-          const isSelected = currentParams.category === cat.slug || activeSlug === cat.slug;
+        {categoriesToShow.map((cat) => {
+          const isSelected =
+            activeParentSlug === cat.slug ||
+            currentParams.category === cat.slug ||
+            activeSlug === cat.slug;
           return (
             <label
               key={cat.id || cat.slug}
@@ -190,10 +228,11 @@ export default function ProductFilters({
               className="flex items-center gap-3 cursor-pointer py-0.5 group"
             >
               <span
-                className={`w-3.5 h-3.5 border flex items-center justify-center transition-colors ${isSelected
+                className={`w-3.5 h-3.5 border flex items-center justify-center transition-colors ${
+                  isSelected
                     ? "bg-neutral-900 border-neutral-900 text-white"
                     : "border-neutral-300 group-hover:border-neutral-600"
-                  }`}
+                }`}
               >
                 {isSelected && (
                   <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3">
@@ -202,8 +241,11 @@ export default function ProductFilters({
                 )}
               </span>
               <span
-                className={`text-[13px] ${isSelected ? "text-neutral-900 font-medium" : "text-neutral-600 group-hover:text-neutral-900"
-                  }`}
+                className={`text-[13px] ${
+                  isSelected
+                    ? "text-neutral-900 font-medium"
+                    : "text-neutral-600 group-hover:text-neutral-900"
+                }`}
               >
                 {cat.name}
               </span>

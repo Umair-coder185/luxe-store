@@ -96,7 +96,7 @@ export default function DesktopNav({ navLinks = [] }) {
               {/* Full-width editorial mega menu */}
               {hasPanel && isOpen && (
                 <div
-                  className="absolute left-0 right-0 top-full z-50 bg-[#faf6ee] border-t border-[#d4af37]/40 border-b border-[#d4af37]/30 shadow-[0_24px_48px_-16px_rgba(0,0,0,0.18)]"
+                  className="absolute left-0 right-0 top-full z-50 bg-[#fdfcfb] border-t border-[#d4af37]/30 border-b border-[#d4af37]/25 shadow-[0_24px_48px_-16px_rgba(0,0,0,0.14)]"
                   onMouseEnter={clearCloseTimer}
                 >
                   <div className="max-w-7xl mx-auto px-8 py-10">

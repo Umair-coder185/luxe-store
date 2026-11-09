@@ -496,89 +496,94 @@ async function buildCuratedNavigation(usedImageUrls = new Set()) {
 }
 
 async function fetchNavigationData() {
-  await dbConnect();
+  try {
+    await dbConnect();
 
-  const menus = await NavigationMenu.find({
-    isVisible: true,
-  })
-    .sort({ order: 1 })
-    .lean();
+    const menus = await NavigationMenu.find({
+      isVisible: true,
+    })
+      .sort({ order: 1 })
+      .lean();
 
-  const validDbMenus = menus.filter((m) => !isForbiddenLabel(m.label));
+    const validDbMenus = menus.filter((m) => !isForbiddenLabel(m.label));
 
-  const hasTradingInStyleMenus = validDbMenus.some((m) =>
-    ['JUST IN', 'BAGS', 'SHOES', 'ACCESSORIES', 'CLOTHING'].includes(String(m.label).trim().toUpperCase())
-  );
+    const hasTradingInStyleMenus = validDbMenus.some((m) =>
+      ['JUST IN', 'BAGS', 'SHOES', 'ACCESSORIES', 'CLOTHING'].includes(String(m.label).trim().toUpperCase())
+    );
 
-  if (!hasTradingInStyleMenus) {
-    return buildCuratedNavigation();
-  }
+    if (!hasTradingInStyleMenus) {
+      return buildCuratedNavigation();
+    }
 
-  const resolvedMenus = [];
-  const usedImageUrls = new Set();
+    const resolvedMenus = [];
+    const usedImageUrls = new Set();
 
-  for (const menu of validDbMenus) {
-    const resolvedMenu = {
-      id: menu._id.toString(),
-      name: menu.label,
-      href: menu.href || '#',
-      hasDropdown: menu.type === 'MEGA_MENU',
-      megaMenu: [],
-      featured: null,
-    };
+    for (const menu of validDbMenus) {
+      const resolvedMenu = {
+        id: menu._id.toString(),
+        name: menu.label,
+        href: menu.href || '#',
+        hasDropdown: menu.type === 'MEGA_MENU',
+        megaMenu: [],
+        featured: null,
+      };
 
-    if (menu.type === 'MEGA_MENU' && menu.sections) {
-      for (const section of menu.sections) {
-        const resolvedSection = {
-          title: section.label,
-          items: [],
-        };
+      if (menu.type === 'MEGA_MENU' && menu.sections) {
+        for (const section of menu.sections) {
+          const resolvedSection = {
+            title: section.label,
+            items: [],
+          };
 
-        if (section.sourceType === 'STATIC_LINKS') {
-          resolvedSection.items = (section.links || []).map((link) => ({
-            name: link.label,
-            href: link.href,
-          }));
-        } else if (section.sourceType === 'CATEGORY_BRANDS' && section.category) {
-          const categoryIds = await getCategoryTreeIds(section.category);
-          const activeBrands = await Product.aggregate([
-            { $match: { category: { $in: categoryIds }, isActive: true } },
-            { $group: { _id: '$brand' } },
-            { $lookup: { from: 'brands', localField: '_id', foreignField: '_id', as: 'brandDetails' } },
-            { $unwind: '$brandDetails' },
-            { $match: { 'brandDetails.isActive': true } },
-            { $sort: { 'brandDetails.name': 1 } },
-            { $limit: MAX_DESIGNERS_PER_SECTION },
-          ]);
-
-          if (activeBrands.length > 0) {
-            resolvedSection.items = activeBrands.map((b) => ({
-              name: b.brandDetails.name,
-              href: `/brands/${b.brandDetails.slug}`,
+          if (section.sourceType === 'STATIC_LINKS') {
+            resolvedSection.items = (section.links || []).map((link) => ({
+              name: link.label,
+              href: link.href,
             }));
+          } else if (section.sourceType === 'CATEGORY_BRANDS' && section.category) {
+            const categoryIds = await getCategoryTreeIds(section.category);
+            const activeBrands = await Product.aggregate([
+              { $match: { category: { $in: categoryIds }, isActive: true } },
+              { $group: { _id: '$brand' } },
+              { $lookup: { from: 'brands', localField: '_id', foreignField: '_id', as: 'brandDetails' } },
+              { $unwind: '$brandDetails' },
+              { $match: { 'brandDetails.isActive': true } },
+              { $sort: { 'brandDetails.name': 1 } },
+              { $limit: MAX_DESIGNERS_PER_SECTION },
+            ]);
+
+            if (activeBrands.length > 0) {
+              resolvedSection.items = activeBrands.map((b) => ({
+                name: b.brandDetails.name,
+                href: `/brands/${b.brandDetails.slug}`,
+              }));
+            }
+          }
+
+          if (resolvedSection.items.length > 0) {
+            resolvedMenu.megaMenu.push(resolvedSection);
           }
         }
 
-        if (resolvedSection.items.length > 0) {
-          resolvedMenu.megaMenu.push(resolvedSection);
+        const featuredImg = await findNewestProductImage({}, usedImageUrls);
+        if (featuredImg) {
+          usedImageUrls.add(featuredImg);
+          resolvedMenu.featured = {
+            imageUrl: featuredImg,
+            label: `${menu.label}`,
+            href: menu.href || '/new-arrivals',
+          };
         }
       }
 
-      const featuredImg = await findNewestProductImage({}, usedImageUrls);
-      if (featuredImg) {
-        usedImageUrls.add(featuredImg);
-        resolvedMenu.featured = {
-          imageUrl: featuredImg,
-          label: `${menu.label}`,
-          href: menu.href || '/new-arrivals',
-        };
-      }
+      resolvedMenus.push(resolvedMenu);
     }
 
-    resolvedMenus.push(resolvedMenu);
+    return resolvedMenus;
+  } catch (error) {
+    console.error('[Storefront] fetchNavigationData error, falling back to curated navigation:', error?.message || error);
+    return buildCuratedNavigation();
   }
-
-  return resolvedMenus;
 }
 
 export const getStorefrontNavigation = unstable_cache(

@@ -27,8 +27,8 @@ export const metadata = {
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="en">
-      <body className={`${montserrat.variable} ${playfair.variable} ${cormorant.variable} font-sans antialiased`}>
+    <html lang="en" suppressHydrationWarning>
+      <body className={`${montserrat.variable} ${playfair.variable} ${cormorant.variable} font-sans antialiased`} suppressHydrationWarning>
         <SessionProvider>{children}</SessionProvider>
       </body>
     </html>

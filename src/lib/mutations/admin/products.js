@@ -88,6 +88,10 @@ export async function updateProduct(id, data) {
 export async function deleteProduct(id) {
   await dbConnect();
 
+  if (!id) {
+    throw new Error('Product ID is required');
+  }
+
   const product = await Product.findById(id).lean();
   if (!product) throw new Error('Product not found');
 
@@ -100,15 +104,45 @@ export async function deleteProduct(id) {
   await Product.findByIdAndDelete(id);
 
   // Handle Cloudinary cleanup safely
-  if (product.images && product.images.length > 0) {
-    const publicIds = product.images.map(img => img.publicId);
-    try {
-      await deleteMultipleImages(publicIds);
-    } catch (err) {
-      console.error('[Product Mutation] Failed to cleanup images after product deletion:', err);
+  if (product.images && Array.isArray(product.images)) {
+    const publicIds = product.images.map(img => img?.publicId).filter(Boolean);
+    if (publicIds.length > 0) {
+      try {
+        await deleteMultipleImages(publicIds);
+      } catch (err) {
+        console.error('[Product Mutation] Failed to cleanup images after product deletion:', err);
+      }
     }
   }
 
-  revalidateTag(CACHE_TAGS.PRODUCTS);
+  try {
+    revalidateTag(CACHE_TAGS.PRODUCTS);
+  } catch (err) {
+    console.error('[Product Mutation] revalidateTag error:', err);
+  }
+
   return { success: true };
+}
+
+export async function deletePlaceholderProducts() {
+  await dbConnect();
+
+  const placeholderFilter = {
+    $or: [
+      { 'images.url': { $regex: /picsum\.photos/i } },
+      { 'images.publicId': { $regex: /^seed\//i } },
+      { name: { $regex: /Signature Handbag$/i } },
+    ],
+  };
+
+  const deleteResult = await Product.deleteMany(placeholderFilter);
+  const remainingCount = await Product.countDocuments();
+
+  revalidateTag(CACHE_TAGS.PRODUCTS);
+
+  return {
+    success: true,
+    deletedCount: deleteResult.deletedCount,
+    remainingCount,
+  };
 }

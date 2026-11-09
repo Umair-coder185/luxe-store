@@ -46,9 +46,9 @@ export async function deleteImage(publicId) {
 }
 
 export async function deleteMultipleImages(publicIds) {
-  if (!publicIds || publicIds.length === 0) return { success: true };
+  if (!publicIds || !Array.isArray(publicIds) || publicIds.length === 0) return { success: true };
 
-  const validIds = publicIds.filter(id => id.startsWith(CLOUDINARY_FOLDER + '/'));
+  const validIds = publicIds.filter(id => id && typeof id === 'string' && id.startsWith(CLOUDINARY_FOLDER + '/'));
   if (validIds.length === 0) return { success: true };
 
   try {
@@ -56,6 +56,6 @@ export async function deleteMultipleImages(publicIds) {
     return result;
   } catch (error) {
     console.error('[Cloudinary] Failed to delete multiple images:', error);
-    throw new Error('Failed to delete images from Cloudinary');
+    return { success: false, error: error.message };
   }
 }

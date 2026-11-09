@@ -1,12 +1,12 @@
 "use client";
 
+import { useIsMounted } from "@/hooks/useIsMounted";
 import useWishlistStore, {
   selectIsWishlisted,
-  selectWishlistHasHydrated,
 } from "@/stores/storefront/wishlistStore";
 
 export default function ProductCardWishlistStar({ product }) {
-  const isHydrated = useWishlistStore(selectWishlistHasHydrated);
+  const isMounted = useIsMounted();
   const isWishlisted = useWishlistStore(selectIsWishlisted(product.id));
   const toggleItem = useWishlistStore((state) => state.toggleItem);
 
@@ -26,7 +26,7 @@ export default function ProductCardWishlistStar({ product }) {
     });
   };
 
-  const active = isHydrated && isWishlisted;
+  const active = isMounted && isWishlisted;
 
   return (
     <button
@@ -34,6 +34,7 @@ export default function ProductCardWishlistStar({ product }) {
       onClick={handleToggle}
       aria-label={active ? "Remove from wishlist" : "Add to wishlist"}
       aria-pressed={active}
+      suppressHydrationWarning
       className="absolute top-3.5 right-3.5 z-10 p-1.5 text-neutral-900 hover:scale-110 transition-transform focus:outline-none"
     >
       <svg
@@ -45,10 +46,10 @@ export default function ProductCardWishlistStar({ product }) {
         strokeWidth="1.5"
         strokeLinecap="round"
         strokeLinejoin="round"
+        suppressHydrationWarning
       >
         <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
       </svg>
     </button>
   );
 }
-

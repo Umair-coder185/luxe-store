@@ -29,6 +29,7 @@ export default function SortDropdown({ currentSort }) {
           id="sort"
           value={currentSort || "newest"}
           onChange={handleSortChange}
+          suppressHydrationWarning
           className="appearance-none text-[13px] text-neutral-900 font-normal py-1 pr-5 bg-transparent cursor-pointer focus:outline-none"
         >
           <option value="newest">Date, new to old</option>
