@@ -88,18 +88,73 @@ export async function getProduct(id) {
   };
 }
 
+import { LUXURY_TAXONOMY } from '@/constants/taxonomy';
+
 export async function getProductFormData() {
   await dbConnect();
 
-  const [brands, categories, collections] = await Promise.all([
-    Brand.find({ isActive: true }).select('name').sort({ name: 1 }).lean(),
-    Category.find({ isActive: true }).select('name').sort({ name: 1 }).lean(),
-    Collection.find({ isActive: true }).select('name').sort({ name: 1 }).lean()
+  // Find categories actively used by existing products
+  const usedCategoryIds = await Product.distinct('category', { isActive: true });
+  const canonicalSlugs = Object.keys(LUXURY_TAXONOMY);
+
+  // Safely deactivate unused junk seed categories (not in luxury taxonomy, 0 products)
+  try {
+    await Category.updateMany(
+      {
+        isActive: true,
+        slug: { $nin: canonicalSlugs },
+        _id: { $nin: usedCategoryIds },
+      },
+      { $set: { isActive: false } }
+    );
+  } catch (cleanErr) {
+    console.error('[Admin] Category deactivation error:', cleanErr);
+  }
+
+  const [brands, rawCategories, collections] = await Promise.all([
+    Brand.find({ isActive: true }).select('name slug').sort({ name: 1 }).lean(),
+    Category.find({
+      isActive: true,
+      $or: [
+        { _id: { $in: usedCategoryIds } },
+        { slug: { $in: canonicalSlugs } },
+      ],
+    })
+      .select('name slug')
+      .sort({ name: 1 })
+      .lean(),
+    Collection.find({ isActive: true }).select('name').sort({ name: 1 }).lean(),
   ]);
 
+  // Deduplicate categories by lowercase name
+  const seenCategoryNames = new Set();
+  const cleanCategories = [];
+  for (const cat of rawCategories) {
+    const key = cat.name.trim().toLowerCase();
+    if (seenCategoryNames.has(key)) continue;
+    seenCategoryNames.add(key);
+    cleanCategories.push({
+      _id: cat._id.toString(),
+      name: cat.name.trim(),
+    });
+  }
+
+  // Deduplicate brands by lowercase name
+  const seenBrandNames = new Set();
+  const cleanBrands = [];
+  for (const b of brands) {
+    const key = b.name.trim().toLowerCase();
+    if (seenBrandNames.has(key)) continue;
+    seenBrandNames.add(key);
+    cleanBrands.push({
+      _id: b._id.toString(),
+      name: b.name.trim(),
+    });
+  }
+
   return {
-    brands: brands.map(b => ({ _id: b._id.toString(), name: b.name })),
-    categories: categories.map(c => ({ _id: c._id.toString(), name: c.name })),
-    collections: collections.map(c => ({ _id: c._id.toString(), name: c.name })),
+    brands: cleanBrands,
+    categories: cleanCategories,
+    collections: collections.map((c) => ({ _id: c._id.toString(), name: c.name })),
   };
 }
