@@ -88,20 +88,52 @@ export async function getProduct(id) {
   };
 }
 
-import { LUXURY_TAXONOMY } from '@/constants/taxonomy';
+import { LUXURY_TAXONOMY, SUBCATEGORIES_BY_PARENT } from '@/constants/taxonomy';
+import { syncSiteCategories } from '@/lib/mutations/admin/categories';
+
+const TOP_LEVEL_SLUGS = ['bags', 'shoes', 'accessories', 'clothing', 'watches'];
+
+function findParentSlugForCategory(catSlug) {
+  if (!catSlug || TOP_LEVEL_SLUGS.includes(catSlug)) return null;
+  if (LUXURY_TAXONOMY[catSlug]?.parentSlug) {
+    return LUXURY_TAXONOMY[catSlug].parentSlug;
+  }
+  for (const [key, def] of Object.entries(LUXURY_TAXONOMY)) {
+    if (def.matchSlugs && def.matchSlugs.includes(catSlug)) {
+      return def.parentSlug || key;
+    }
+  }
+  if (/(bag|tote|clutch|crossbody|satchel|purse|hobo)/i.test(catSlug)) return 'bags';
+  if (/(shoe|boot|heel|flat|sandal|sneaker|loafer)/i.test(catSlug)) return 'shoes';
+  if (/(belt|scarf|jewel|sunglass|wallet|charm|ring|necklace)/i.test(catSlug)) return 'accessories';
+  if (/(dress|shirt|top|coat|jacket|knit|pant|skirt|jean|denim)/i.test(catSlug)) return 'clothing';
+  if (/(watch|timepiece|chronograph)/i.test(catSlug)) return 'watches';
+  return null;
+}
 
 export async function getProductFormData() {
   await dbConnect();
 
+  // Ensure all Navbar Navigation items & Navbar Categories exist in DB with valid parent links
+  try {
+    await syncSiteCategories({ skipRevalidate: true });
+  } catch (syncErr) {
+    console.error('[Admin] Category sync error:', syncErr);
+  }
+
   // Find categories actively used by existing products
   const usedCategoryIds = await Product.distinct('category', { isActive: true });
-  const canonicalSlugs = Object.keys(LUXURY_TAXONOMY);
+  const subCategorySlugs = Object.values(SUBCATEGORIES_BY_PARENT).flat().map((s) => s.slug);
+  const canonicalSlugs = Array.from(
+    new Set([...Object.keys(LUXURY_TAXONOMY), ...TOP_LEVEL_SLUGS, ...subCategorySlugs])
+  );
 
-  // Safely deactivate unused junk seed categories (not in luxury taxonomy, 0 products)
+  // Safely deactivate legacy top-level categories (like Women / Men) not in luxury taxonomy and with 0 products
   try {
     await Category.updateMany(
       {
         isActive: true,
+        parent: null,
         slug: { $nin: canonicalSlugs },
         _id: { $nin: usedCategoryIds },
       },
@@ -118,24 +150,58 @@ export async function getProductFormData() {
       $or: [
         { _id: { $in: usedCategoryIds } },
         { slug: { $in: canonicalSlugs } },
+        { parent: { $ne: null } },
       ],
     })
-      .select('name slug')
+      .select('name slug parent')
       .sort({ name: 1 })
       .lean(),
     Collection.find({ isActive: true }).select('name').sort({ name: 1 }).lean(),
   ]);
 
-  // Deduplicate categories by lowercase name
-  const seenCategoryNames = new Set();
-  const cleanCategories = [];
+  // Index categories by ID and Slug for fast parent resolution
+  const catById = new Map();
+  const catBySlug = new Map();
   for (const cat of rawCategories) {
-    const key = cat.name.trim().toLowerCase();
-    if (seenCategoryNames.has(key)) continue;
-    seenCategoryNames.add(key);
+    catById.set(cat._id.toString(), cat);
+    catBySlug.set(cat.slug, cat);
+  }
+
+  // Deduplicate categories by (parentId + lowercase name), keeping top-level and hierarchy info
+  const seenCategoryKeys = new Set();
+  const cleanCategories = [];
+
+  for (const cat of rawCategories) {
+    const isTopLevel = TOP_LEVEL_SLUGS.includes(cat.slug);
+    let parentId = null;
+    let parentSlug = null;
+
+    if (!isTopLevel) {
+      if (cat.parent && catById.has(cat.parent.toString())) {
+        const parentDoc = catById.get(cat.parent.toString());
+        parentId = parentDoc._id.toString();
+        parentSlug = parentDoc.slug;
+      } else {
+        const resolvedParentSlug = findParentSlugForCategory(cat.slug);
+        if (resolvedParentSlug && catBySlug.has(resolvedParentSlug)) {
+          const parentDoc = catBySlug.get(resolvedParentSlug);
+          parentId = parentDoc._id.toString();
+          parentSlug = parentDoc.slug;
+        }
+      }
+    }
+
+    const dedupeKey = `${parentId || 'root'}::${cat.name.trim().toLowerCase()}`;
+    if (seenCategoryKeys.has(dedupeKey)) continue;
+    seenCategoryKeys.add(dedupeKey);
+
     cleanCategories.push({
       _id: cat._id.toString(),
       name: cat.name.trim(),
+      slug: cat.slug,
+      parentId,
+      parentSlug,
+      isTopLevel: Boolean(isTopLevel),
     });
   }
 

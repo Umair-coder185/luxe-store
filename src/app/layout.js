@@ -6,18 +6,21 @@ const montserrat = Montserrat({
   weight: ["300", "400", "500", "600", "700"],
   subsets: ["latin"],
   variable: "--font-montserrat",
+  display: "swap",
 });
 
 const playfair = Playfair_Display({
   weight: ["400", "500", "600", "700"],
   subsets: ["latin"],
   variable: "--font-heading",
+  display: "swap",
 });
 
 const cormorant = Cormorant_Garamond({
   weight: ["400", "500", "600", "700"],
   subsets: ["latin"],
   variable: "--font-logo",
+  display: "swap",
 });
 
 export const metadata = {

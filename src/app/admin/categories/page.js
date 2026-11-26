@@ -1,8 +1,9 @@
 import { requireAdminSC } from '@/lib/auth/guards';
-import { getCategories } from '@/lib/queries/admin/categories';
+import { getCategories, getSiteCategoryStructure } from '@/lib/queries/admin/categories';
 import { redirect } from 'next/navigation';
 import Link from 'next/link';
 import CategoryTable from '@/components/admin/categories/CategoryTable';
+import SiteCategoryStructure from '@/components/admin/categories/SiteCategoryStructure';
 
 export const dynamic = 'force-dynamic';
 
@@ -14,7 +15,8 @@ export default async function CategoriesPage({ searchParams }) {
   const currentPage = parseInt(page || '1');
   const query = search || '';
 
-  const { data, meta } = await getCategories({ page: currentPage, limit: 10, search: query });
+  const siteStructure = await getSiteCategoryStructure();
+  const { data } = await getCategories({ page: currentPage, limit: 100, search: query });
 
   return (
     <div className="space-y-6">
@@ -31,7 +33,12 @@ export default async function CategoriesPage({ searchParams }) {
         </Link>
       </div>
 
-      <CategoryTable data={data} />
+      <SiteCategoryStructure structure={siteStructure} />
+
+      <div>
+        <h2 className="text-base font-semibold text-gray-900 mb-3">All Categories (database)</h2>
+        <CategoryTable data={data} />
+      </div>
     </div>
   );
 }

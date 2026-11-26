@@ -12,6 +12,9 @@ export default function SearchableSelect({
   searchPlaceholder = 'Search...',
   error = null,
   required = false,
+  disabled = false,
+  onCreateOption = null,
+  createLabel = 'Add',
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
@@ -52,7 +55,7 @@ export default function SearchableSelect({
   return (
     <div className="relative" ref={containerRef}>
       {label && (
-        <label htmlFor={id} className="block text-sm font-medium text-gray-700 mb-1.5">
+        <label htmlFor={id} className={`block text-sm font-medium mb-1.5 ${disabled ? 'text-gray-400' : 'text-gray-700'}`}>
           {label} {required && <span className="text-red-500">*</span>}
         </label>
       )}
@@ -61,16 +64,18 @@ export default function SearchableSelect({
       <button
         id={id}
         type="button"
+        disabled={disabled}
         aria-haspopup="listbox"
         aria-expanded={isOpen}
-        onClick={() => setIsOpen((prev) => !prev)}
-        className={`w-full rounded-lg border px-3 py-2.5 text-sm text-left flex items-center justify-between transition-colors bg-white ${
-          error
-            ? 'border-red-300 ring-1 ring-red-500/20'
-            : isOpen
-            ? 'border-gray-900 ring-2 ring-gray-900/20'
-            : 'border-gray-300 hover:border-gray-400'
-        }`}
+        onClick={() => !disabled && setIsOpen((prev) => !prev)}
+        className={`w-full rounded-lg border px-3 py-2.5 text-sm text-left flex items-center justify-between transition-colors ${disabled
+            ? 'bg-gray-50 text-gray-400 border-gray-200 cursor-not-allowed'
+            : error
+              ? 'border-red-300 ring-1 ring-red-500/20 bg-white'
+              : isOpen
+                ? 'border-gray-900 ring-2 ring-gray-900/20 bg-white'
+                : 'border-gray-300 hover:border-gray-400 bg-white'
+          }`}
       >
         <span className={selectedOption ? 'text-gray-900 font-medium truncate' : 'text-gray-400'}>
           {selectedOption ? selectedOption.name : placeholder}
@@ -84,9 +89,7 @@ export default function SearchableSelect({
           strokeWidth="2"
           strokeLinecap="round"
           strokeLinejoin="round"
-          className={`text-gray-400 shrink-0 ml-2 transition-transform duration-200 ${
-            isOpen ? 'rotate-180 text-gray-700' : ''
-          }`}
+          className={`shrink-0 ml-2 transition-transform duration-200 ${disabled ? 'text-gray-300' : isOpen ? 'rotate-180 text-gray-700' : 'text-gray-400'}`}
         >
           <polyline points="6 9 12 15 18 9"></polyline>
         </svg>
@@ -142,11 +145,10 @@ export default function SearchableSelect({
                     role="option"
                     aria-selected={isSelected}
                     onClick={() => handleSelect(opt._id)}
-                    className={`px-3 py-2 flex items-center justify-between cursor-pointer transition-colors text-xs ${
-                      isSelected
+                    className={`px-3 py-2 flex items-center justify-between cursor-pointer transition-colors text-xs ${isSelected
                         ? 'bg-neutral-900 text-white font-medium'
                         : 'text-gray-700 hover:bg-gray-100 hover:text-gray-900'
-                    }`}
+                      }`}
                   >
                     <span className="truncate">{opt.name}</span>
                     {isSelected && (
@@ -157,6 +159,23 @@ export default function SearchableSelect({
                   </li>
                 );
               })
+            )}
+
+            {/* Quick Create Option if searchTerm doesn't match an existing option */}
+            {onCreateOption && searchTerm.trim() && !options.some((o) => o.name?.toLowerCase() === searchTerm.trim().toLowerCase()) && (
+              <li
+                role="button"
+                onClick={() => {
+                  const term = searchTerm.trim();
+                  setIsOpen(false);
+                  setSearchTerm('');
+                  onCreateOption(term);
+                }}
+                className="px-3 py-2.5 text-xs font-semibold text-amber-800 bg-amber-50 hover:bg-amber-100 flex items-center gap-1.5 cursor-pointer border-t border-amber-200/80 transition-colors"
+              >
+                <span className="text-amber-600 font-bold text-sm leading-none">+</span>
+                <span>{createLabel} &ldquo;<strong>{searchTerm.trim()}</strong>&rdquo;</span>
+              </li>
             )}
           </ul>
         </div>

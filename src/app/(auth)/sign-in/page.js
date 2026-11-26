@@ -74,7 +74,7 @@ function SignInForm() {
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+        <form onSubmit={handleSubmit} className="mt-6 space-y-4" suppressHydrationWarning>
           <div>
             <label
               htmlFor="email"
@@ -87,6 +87,7 @@ function SignInForm() {
               type="email"
               required
               autoComplete="email"
+              suppressHydrationWarning
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               className="mt-1.5 block w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-900 shadow-sm placeholder:text-neutral-400 focus:border-neutral-500 focus:outline-none focus:ring-2 focus:ring-neutral-500/20"
@@ -114,6 +115,7 @@ function SignInForm() {
               type="password"
               required
               autoComplete="current-password"
+              suppressHydrationWarning
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               className="mt-1.5 block w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-900 shadow-sm placeholder:text-neutral-400 focus:border-neutral-500 focus:outline-none focus:ring-2 focus:ring-neutral-500/20"
@@ -123,6 +125,7 @@ function SignInForm() {
           <button
             type="submit"
             disabled={loading}
+            suppressHydrationWarning
             className="w-full rounded-lg bg-neutral-900 px-4 py-2.5 text-sm font-medium text-white shadow-sm transition-colors hover:bg-neutral-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/50 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {loading ? 'Signing in…' : 'Sign in'}

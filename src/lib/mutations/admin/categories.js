@@ -16,7 +16,11 @@ export async function createCategory(data) {
   const payload = { ...data, parent: data.parent || null };
 
   const category = await Category.create(payload);
-  revalidateTag(CACHE_TAGS.CATEGORIES);
+  try {
+    revalidateTag(CACHE_TAGS.CATEGORIES);
+  } catch (err) {
+    console.error('[Admin Categories] revalidateTag error:', err);
+  }
   return { ...category.toObject(), _id: category._id.toString() };
 }
 
@@ -78,4 +82,59 @@ export async function deleteCategory(id) {
   await Category.findByIdAndDelete(id);
   revalidateTag(CACHE_TAGS.CATEGORIES);
   return { success: true };
+}
+
+
+// ── Sync storefront navbar categories into the database ───────────────────
+// Non-destructive: creates missing categories, fixes parent links and
+// re-activates navbar categories. Never deletes anything.
+export async function syncSiteCategories({ skipRevalidate = false } = {}) {
+  await dbConnect();
+
+  const { SUBCATEGORIES_BY_PARENT, PRODUCT_TYPES_LIST } = await import('@/constants/taxonomy');
+  const parents = PRODUCT_TYPES_LIST;
+
+  const result = { created: [], reparented: [], activated: [] };
+
+  for (const p of parents) {
+    let parentDoc = await Category.findOne({ slug: p.slug });
+    if (!parentDoc) {
+      parentDoc = await Category.create({ name: p.name, slug: p.slug, parent: null, isActive: true });
+      result.created.push(p.name);
+    } else {
+      const update = {};
+      if (parentDoc.isActive === false) { update.isActive = true; result.activated.push(parentDoc.name); }
+      if (parentDoc.parent) { update.parent = null; result.reparented.push(parentDoc.name); }
+      if (Object.keys(update).length) await Category.updateOne({ _id: parentDoc._id }, { $set: update });
+    }
+
+    for (const sub of SUBCATEGORIES_BY_PARENT[p.slug] || []) {
+      const doc = await Category.findOne({ slug: sub.slug });
+      if (!doc) {
+        await Category.create({ name: sub.name, slug: sub.slug, parent: parentDoc._id, isActive: true });
+        result.created.push(sub.name);
+        continue;
+      }
+      const update = {};
+      if (!doc.parent || doc.parent.toString() !== parentDoc._id.toString()) {
+        update.parent = parentDoc._id;
+        result.reparented.push(doc.name);
+      }
+      if (doc.isActive === false) {
+        update.isActive = true;
+        result.activated.push(doc.name);
+      }
+      if (Object.keys(update).length) await Category.updateOne({ _id: doc._id }, { $set: update });
+    }
+  }
+
+  if (!skipRevalidate) {
+    try {
+      revalidateTag(CACHE_TAGS.CATEGORIES);
+    } catch (err) {
+      console.error('[Admin Categories] revalidateTag error:', err);
+    }
+  }
+
+  return result;
 }

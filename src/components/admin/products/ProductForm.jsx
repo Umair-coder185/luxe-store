@@ -6,6 +6,7 @@ import Link from 'next/link';
 import ImageUploader from './ImageUploader';
 import VariantManager from './VariantManager';
 import AttributesManager from './AttributesManager';
+import SearchableSelect from '@/components/admin/shared/SearchableSelect';
 
 function slugify(text) {
   return (text || '')
@@ -266,7 +267,262 @@ export default function ProductForm({
       : ''
   );
   const [brand, setBrand] = useState(initialData.brand || '');
+  const [localCategories, setLocalCategories] = useState(categories);
+
+  // Quick category & subcategory creation state
+  const [showAddCat, setShowAddCat] = useState(false);
+  const [newCatName, setNewCatName] = useState('');
+  const [creatingCat, setCreatingCat] = useState(false);
+  const [createCatError, setCreateCatError] = useState(null);
+
+  const [showAddSubCat, setShowAddSubCat] = useState(false);
+  const [newSubCatName, setNewSubCatName] = useState('');
+  const [creatingSubCat, setCreatingSubCat] = useState(false);
+  const [createSubCatError, setCreateSubCatError] = useState(null);
+
+  // Level 1: Navbar Navigation sections (BAGS, SHOES, ACCESSORIES, CLOTHING, WATCHES)
+  const navCategories = useMemo(() => {
+    const order = ['bags', 'shoes', 'accessories', 'clothing', 'watches'];
+    return localCategories
+      .filter((c) => c.isTopLevel || !c.parentId)
+      .sort((a, b) => {
+        const idxA = order.indexOf(a.slug);
+        const idxB = order.indexOf(b.slug);
+        if (idxA !== -1 && idxB !== -1) return idxA - idxB;
+        if (idxA !== -1) return -1;
+        if (idxB !== -1) return 1;
+        return a.name.localeCompare(b.name);
+      });
+  }, [localCategories]);
+
+  // Determine initial Navigation (Level 1), Category (Level 2), and Sub-Category (Level 3) from initialData.category
+  const { initialNavId, initialMainCatId, initialSubCatId } = useMemo(() => {
+    if (!initialData.category) {
+      return { initialNavId: '', initialMainCatId: '', initialSubCatId: '' };
+    }
+    const matched = localCategories.find((c) => String(c._id) === String(initialData.category));
+    if (!matched) {
+      return { initialNavId: '', initialMainCatId: '', initialSubCatId: '' };
+    }
+
+    // Case 1: Product is assigned directly to a Level 1 Navbar Navigation section (e.g. Bags)
+    if (matched.isTopLevel || !matched.parentId) {
+      return { initialNavId: matched._id, initialMainCatId: '', initialSubCatId: '' };
+    }
+
+    const parentDoc =
+      localCategories.find((c) => String(c._id) === String(matched.parentId)) ||
+      localCategories.find((c) => c.slug === matched.parentSlug);
+
+    if (!parentDoc) {
+      return { initialNavId: '', initialMainCatId: matched._id, initialSubCatId: '' };
+    }
+
+    // Case 2: Parent is a Level 1 Navbar Navigation section -> matched is a Level 2 Category (e.g. Shoulder Bags)
+    if (parentDoc.isTopLevel || !parentDoc.parentId) {
+      return { initialNavId: parentDoc._id, initialMainCatId: matched._id, initialSubCatId: '' };
+    }
+
+    // Case 3: Parent is a Level 2 Category -> matched is a Level 3 Sub-Category
+    const grandParentDoc =
+      localCategories.find((c) => String(c._id) === String(parentDoc.parentId)) ||
+      localCategories.find((c) => c.slug === parentDoc.parentSlug);
+
+    return {
+      initialNavId: grandParentDoc ? grandParentDoc._id : '',
+      initialMainCatId: parentDoc._id,
+      initialSubCatId: matched._id,
+    };
+  }, [localCategories, initialData.category]);
+
+  const [navCategory, setNavCategory] = useState(initialNavId || '');
+  const [mainCategory, setMainCategory] = useState(initialMainCatId || '');
+  const [subCategory, setSubCategory] = useState(initialSubCatId || '');
   const [category, setCategory] = useState(initialData.category || '');
+
+  // Level 2: Categories under the chosen Navbar Navigation section
+  const availableCategories = useMemo(() => {
+    if (!navCategory) return [];
+    const navObj = localCategories.find((c) => String(c._id) === String(navCategory));
+    if (!navObj) return [];
+
+    return localCategories.filter((c) => {
+      if (String(c._id) === String(navCategory)) return false;
+      if (c.isTopLevel) return false;
+      if (String(c.parentId) === String(navCategory)) return true;
+      if (!c.parentId && c.parentSlug && navObj.slug && c.parentSlug === navObj.slug) return true;
+      return false;
+    });
+  }, [localCategories, navCategory]);
+
+  // Level 3: Sub-Categories under the chosen Level 2 Category
+  const availableSubCategories = useMemo(() => {
+    if (!mainCategory) return [];
+    return localCategories.filter((c) => {
+      if (String(c._id) === String(mainCategory)) return false;
+      if (c.isTopLevel) return false;
+      return String(c.parentId) === String(mainCategory);
+    });
+  }, [localCategories, mainCategory]);
+
+  function handleNavCategoryChange(newNavId) {
+    setNavCategory(newNavId);
+    setMainCategory('');
+    setSubCategory('');
+    setCategory(newNavId);
+    setShowAddCat(false);
+    setShowAddSubCat(false);
+    setCreateCatError(null);
+    setCreateSubCatError(null);
+    if (errors.category) setErrors((prev) => ({ ...prev, category: null }));
+  }
+
+  function handleMainCategoryChange(newMainCatId) {
+    setMainCategory(newMainCatId);
+    setSubCategory('');
+    setCategory(newMainCatId || navCategory);
+    setShowAddSubCat(false);
+    setCreateSubCatError(null);
+    if (errors.category) setErrors((prev) => ({ ...prev, category: null }));
+  }
+
+  function handleSubCategoryChange(newSubCatId) {
+    setSubCategory(newSubCatId);
+    setCategory(newSubCatId || mainCategory || navCategory);
+    if (errors.category) setErrors((prev) => ({ ...prev, category: null }));
+  }
+
+  async function handleCreateCategoryUnderNav(customName = null) {
+    const rawName = typeof customName === 'string' ? customName : newCatName;
+    const cleanName = (rawName || '').trim();
+    if (!cleanName) return;
+
+    if (!navCategory) {
+      setCreateCatError('Please select a Navbar Navigation section first.');
+      setShowAddCat(true);
+      return;
+    }
+
+    setCreatingCat(true);
+    setCreateCatError(null);
+
+    try {
+      const newSlug = slugify(cleanName);
+      const navObj = localCategories.find((c) => String(c._id) === String(navCategory));
+
+      const res = await fetch('/api/admin/categories', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: cleanName,
+          slug: newSlug,
+          parent: navCategory,
+          isActive: true,
+        }),
+      });
+
+      const json = await res.json();
+      if (!res.ok) {
+        setCreateCatError(json.error || 'Failed to create category');
+        setCreatingCat(false);
+        return;
+      }
+
+      const createdCat = {
+        _id: json.data._id,
+        name: json.data.name,
+        slug: json.data.slug,
+        parentId: String(navCategory),
+        parentSlug: navObj?.slug || null,
+        isTopLevel: false,
+      };
+
+      setLocalCategories((prev) => {
+        if (prev.some((c) => String(c._id) === String(createdCat._id))) return prev;
+        return [...prev, createdCat];
+      });
+
+      setMainCategory(createdCat._id);
+      setSubCategory('');
+      setCategory(createdCat._id);
+      setNewCatName('');
+      setShowAddCat(false);
+      if (errors.category) setErrors((prev) => ({ ...prev, category: null }));
+    } catch {
+      setCreateCatError('Network error. Failed to add category.');
+    } finally {
+      setCreatingCat(false);
+    }
+  }
+
+  async function handleCreateSubCategory(customName = null) {
+    const rawName = typeof customName === 'string' ? customName : newSubCatName;
+    const cleanName = (rawName || '').trim();
+
+    if (!cleanName) return;
+
+    const targetParentId = mainCategory || navCategory;
+    if (!targetParentId) {
+      setCreateSubCatError('Please select a Navigation or Category first.');
+      setShowAddSubCat(true);
+      return;
+    }
+
+    setCreatingSubCat(true);
+    setCreateSubCatError(null);
+
+    try {
+      const newSlug = slugify(cleanName);
+      const parentObj = localCategories.find((c) => String(c._id) === String(targetParentId));
+
+      const res = await fetch('/api/admin/categories', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: cleanName,
+          slug: newSlug,
+          parent: targetParentId,
+          isActive: true,
+        }),
+      });
+
+      const json = await res.json();
+      if (!res.ok) {
+        setCreateSubCatError(json.error || 'Failed to create subcategory');
+        setCreatingSubCat(false);
+        return;
+      }
+
+      const createdCat = {
+        _id: json.data._id,
+        name: json.data.name,
+        slug: json.data.slug,
+        parentId: String(targetParentId),
+        parentSlug: parentObj?.slug || null,
+        isTopLevel: false,
+      };
+
+      setLocalCategories((prev) => {
+        if (prev.some((c) => String(c._id) === String(createdCat._id))) return prev;
+        return [...prev, createdCat];
+      });
+
+      if (mainCategory) {
+        setSubCategory(createdCat._id);
+      } else {
+        setMainCategory(createdCat._id);
+      }
+      setCategory(createdCat._id);
+      setNewSubCatName('');
+      setShowAddSubCat(false);
+      if (errors.category) setErrors((prev) => ({ ...prev, category: null }));
+    } catch {
+      setCreateSubCatError('Network error. Failed to add subcategory.');
+    } finally {
+      setCreatingSubCat(false);
+    }
+  }
+
   const [selectedCollections, setSelectedCollections] = useState(
     Array.isArray(initialData.collections) ? initialData.collections : []
   );
@@ -308,13 +564,18 @@ export default function ProductForm({
   }
 
   function handleInsertTemplate() {
-    const selectedBrandObj = brands.find(b => String(b._id) === String(brand));
-    const selectedCategoryObj = categories.find(c => String(c._id) === String(category));
+    const selectedBrandObj = brands.find((b) => String(b._id) === String(brand));
+    const selectedSubObj = localCategories.find((c) => String(c._id) === String(subCategory));
+    const selectedCatObj = localCategories.find((c) => String(c._id) === String(category));
+    const selectedMainObj = localCategories.find((c) => String(c._id) === String(mainCategory));
+    const selectedNavObj = localCategories.find((c) => String(c._id) === String(navCategory));
+    const displayCategoryName =
+      selectedSubObj?.name || selectedMainObj?.name || selectedCatObj?.name || selectedNavObj?.name || '';
 
     const template = generateDynamicLuxuryTemplate({
       productName: name,
       brandName: selectedBrandObj?.name || '',
-      categoryName: selectedCategoryObj?.name || '',
+      categoryName: displayCategoryName,
     });
 
     if (
@@ -1000,61 +1261,216 @@ export default function ProductForm({
               Organization
             </h2>
 
-            {/* Category */}
-            <div>
-              <label htmlFor="category" className="block text-sm font-medium text-gray-700 mb-1.5">
-                Category <span className="text-red-500">*</span>
-              </label>
-              <select
-                id="category"
-                value={category}
-                onChange={(e) => {
-                  setCategory(e.target.value);
-                  if (errors.category) setErrors(prev => ({ ...prev, category: null }));
-                }}
-                className={`w-full rounded-lg border px-3 py-2.5 text-sm text-gray-900 focus:outline-none focus:ring-2 bg-white ${
-                  errors.category
-                    ? 'border-red-300 focus:ring-red-500/20 focus:border-red-500'
-                    : 'border-gray-300 focus:ring-gray-900/20 focus:border-gray-900'
-                }`}
-              >
-                <option value="">Select a Category</option>
-                {categories.map(c => (
-                  <option key={c._id} value={c._id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-              {errors.category && <p className="mt-1 text-xs text-red-600">{errors.category}</p>}
+            {/* Level 1: Navbar Navigation */}
+            <SearchableSelect
+              id="navCategory"
+              label="Navbar Navigation"
+              required
+              options={navCategories.map((n) => ({
+                ...n,
+                name: `${n.name.toUpperCase()} (${n.slug === 'watches' ? '/watches' : `/collections/${n.slug}`})`,
+              }))}
+              value={navCategory}
+              onChange={handleNavCategoryChange}
+              placeholder="Select Navbar Menu (e.g. BAGS, SHOES, ACCESSORIES)"
+              searchPlaceholder="Search navigation menu..."
+              error={errors.category}
+            />
+
+            {/* Level 2: Category under selected Navbar Navigation */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <label className={`block text-sm font-medium ${!navCategory ? 'text-gray-400' : 'text-gray-700'}`}>
+                  Category
+                </label>
+                {navCategory ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowAddCat((prev) => !prev);
+                      setCreateCatError(null);
+                    }}
+                    className="text-xs font-semibold text-indigo-600 hover:text-indigo-800 transition-colors flex items-center gap-1"
+                  >
+                    <span>{showAddCat ? '✕ Cancel' : '+ Add New Category'}</span>
+                  </button>
+                ) : null}
+              </div>
+
+              {showAddCat && navCategory && (
+                <div className="p-3 bg-indigo-50/80 border border-indigo-200 rounded-lg space-y-2">
+                  <span className="text-[11px] font-semibold text-indigo-900 block">
+                    Create new category under{' '}
+                    <span className="underline font-bold">
+                      {navCategories.find((n) => String(n._id) === String(navCategory))?.name?.toUpperCase()}
+                    </span>
+                    :
+                  </span>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={newCatName}
+                      onChange={(e) => setNewCatName(e.target.value)}
+                      placeholder="e.g. Clutches, Shoulder Bags, Belts"
+                      className="flex-1 px-2.5 py-1.5 text-xs rounded-md border border-indigo-300 bg-white placeholder:text-gray-400 focus:outline-none focus:ring-1 focus:ring-indigo-600"
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          handleCreateCategoryUnderNav();
+                        }
+                      }}
+                    />
+                    <button
+                      type="button"
+                      disabled={creatingCat || !newCatName.trim()}
+                      onClick={() => handleCreateCategoryUnderNav()}
+                      className="px-3 py-1.5 bg-indigo-700 text-white text-xs font-semibold rounded-md hover:bg-indigo-800 disabled:opacity-50 transition-colors shrink-0"
+                    >
+                      {creatingCat ? 'Adding...' : 'Add'}
+                    </button>
+                  </div>
+                  {createCatError && <p className="text-[11px] text-red-600">{createCatError}</p>}
+                </div>
+              )}
+
+              <SearchableSelect
+                id="mainCategory"
+                options={availableCategories}
+                value={mainCategory}
+                onChange={handleMainCategoryChange}
+                placeholder={
+                  !navCategory
+                    ? 'Select Navbar Navigation first'
+                    : availableCategories.length === 0
+                      ? 'No categories yet — click "+ Add New Category" above'
+                      : 'Select Category (e.g. Clutches, Shoulder Bags, Belts)'
+                }
+                searchPlaceholder="Search categories..."
+                disabled={!navCategory}
+                onCreateOption={(catName) => handleCreateCategoryUnderNav(catName)}
+                createLabel="Add category"
+              />
             </div>
 
-            {/* Brand */}
-            <div>
-              <label htmlFor="brand" className="block text-sm font-medium text-gray-700 mb-1.5">
-                Brand <span className="text-red-500">*</span>
-              </label>
-              <select
-                id="brand"
-                value={brand}
-                onChange={(e) => {
-                  setBrand(e.target.value);
-                  if (errors.brand) setErrors(prev => ({ ...prev, brand: null }));
-                }}
-                className={`w-full rounded-lg border px-3 py-2.5 text-sm text-gray-900 focus:outline-none focus:ring-2 bg-white ${
-                  errors.brand
-                    ? 'border-red-300 focus:ring-red-500/20 focus:border-red-500'
-                    : 'border-gray-300 focus:ring-gray-900/20 focus:border-gray-900'
-                }`}
-              >
-                <option value="">Select a Brand</option>
-                {brands.map(b => (
-                  <option key={b._id} value={b._id}>
-                    {b.name}
-                  </option>
-                ))}
-              </select>
-              {errors.brand && <p className="mt-1 text-xs text-red-600">{errors.brand}</p>}
+            {/* Level 3: Sub-Category (Optional finer classification) */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <label className={`block text-sm font-medium ${!navCategory ? 'text-gray-400' : 'text-gray-700'}`}>
+                  Sub-Category <span className="text-xs font-normal text-gray-400">(Optional)</span>
+                </label>
+                {navCategory ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowAddSubCat((prev) => !prev);
+                      setCreateSubCatError(null);
+                    }}
+                    className="text-xs font-semibold text-violet-600 hover:text-violet-800 transition-colors flex items-center gap-1"
+                  >
+                    <span>{showAddSubCat ? '✕ Cancel' : '+ Add New Sub-Category'}</span>
+                  </button>
+                ) : null}
+              </div>
+
+              {/* Inline Quick Add Sub-Category Box */}
+              {showAddSubCat && navCategory && (
+                <div className="p-3 bg-violet-50/80 border border-violet-200 rounded-lg space-y-2">
+                  <span className="text-[11px] font-semibold text-violet-900 block">
+                    Create new sub-category under{' '}
+                    <span className="underline font-bold">
+                      {localCategories.find((c) => String(c._id) === String(mainCategory || navCategory))?.name}
+                    </span>
+                    :
+                  </span>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={newSubCatName}
+                      onChange={(e) => setNewSubCatName(e.target.value)}
+                      placeholder="e.g. Hobo Bags, Chain Bags, Mini Clutches"
+                      className="flex-1 px-2.5 py-1.5 text-xs rounded-md border border-violet-300 bg-white placeholder:text-gray-400 focus:outline-none focus:ring-1 focus:ring-violet-600"
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          handleCreateSubCategory();
+                        }
+                      }}
+                    />
+                    <button
+                      type="button"
+                      disabled={creatingSubCat || !newSubCatName.trim()}
+                      onClick={() => handleCreateSubCategory()}
+                      className="px-3 py-1.5 bg-violet-700 text-white text-xs font-semibold rounded-md hover:bg-violet-800 disabled:opacity-50 transition-colors shrink-0"
+                    >
+                      {creatingSubCat ? 'Adding...' : 'Add'}
+                    </button>
+                  </div>
+                  {createSubCatError && (
+                    <p className="text-[11px] text-red-600">{createSubCatError}</p>
+                  )}
+                </div>
+              )}
+
+              <SearchableSelect
+                id="subCategory"
+                options={availableSubCategories}
+                value={subCategory}
+                onChange={handleSubCategoryChange}
+                placeholder={
+                  !mainCategory
+                    ? 'Select Category first (or click "+ Add New Sub-Category")'
+                    : availableSubCategories.length === 0
+                      ? 'No sub-categories yet — click "+ Add New Sub-Category" above'
+                      : 'Select Sub-Category'
+                }
+                searchPlaceholder="Search sub-categories..."
+                disabled={!mainCategory}
+                onCreateOption={(subName) => handleCreateSubCategory(subName)}
+                createLabel="Add custom sub-category"
+              />
             </div>
+
+            {/* Live Storefront Navbar Placement Summary */}
+            {navCategory && (
+              <div className="rounded-lg bg-amber-50/70 border border-amber-200/80 p-3 text-xs space-y-1">
+                <div className="font-semibold text-amber-950 flex items-center gap-1.5">
+                  <span>🧭</span>
+                  <span>Storefront Navbar Placement:</span>
+                </div>
+                <p className="text-amber-900 font-medium">
+                  {navCategories.find((n) => String(n._id) === String(navCategory))?.name?.toUpperCase()}
+                  {mainCategory
+                    ? ` → ${localCategories.find((c) => String(c._id) === String(mainCategory))?.name}`
+                    : ''}
+                  {subCategory
+                    ? ` → ${localCategories.find((c) => String(c._id) === String(subCategory))?.name}`
+                    : ''}
+                </p>
+                <p className="text-[11px] text-amber-800/80">
+                  URL:{' '}
+                  <code className="bg-white/80 px-1 py-0.5 rounded border border-amber-200">
+                    /collections/
+                    {localCategories.find((c) => String(c._id) === String(category))?.slug || 'bags'}
+                  </code>
+                </p>
+              </div>
+            )}
+
+            {/* Brand */}
+            <SearchableSelect
+              id="brand"
+              label="Brand"
+              required
+              options={brands}
+              value={brand}
+              onChange={(val) => {
+                setBrand(val);
+                if (errors.brand) setErrors(prev => ({ ...prev, brand: null }));
+              }}
+              placeholder="Select a Brand"
+              searchPlaceholder="Search brands (e.g. Chanel, Gucci)..."
+              error={errors.brand}
+            />
 
             {/* Collections Multi-Select */}
             <div>

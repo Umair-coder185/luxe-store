@@ -84,7 +84,7 @@ function SignUpForm() {
         )}
 
         {/* Form */}
-        <form onSubmit={handleSubmit} className="space-y-5">
+        <form onSubmit={handleSubmit} className="space-y-5" suppressHydrationWarning>
           {/* Name */}
           <div className="grid grid-cols-2 gap-4">
             <div>
@@ -99,6 +99,7 @@ function SignUpForm() {
                 type="text"
                 required
                 autoComplete="given-name"
+                suppressHydrationWarning
                 value={firstName}
                 onChange={(e) => setFirstName(e.target.value)}
                 className="mt-2 block w-full rounded-xl border border-neutral-300 bg-white px-3.5 py-3 text-sm text-neutral-900 shadow-sm transition-shadow placeholder:text-neutral-400 focus:border-neutral-400 focus:outline-none focus:ring-2 focus:ring-neutral-400/20"
@@ -117,6 +118,7 @@ function SignUpForm() {
                 type="text"
                 required
                 autoComplete="family-name"
+                suppressHydrationWarning
                 value={lastName}
                 onChange={(e) => setLastName(e.target.value)}
                 className="mt-2 block w-full rounded-xl border border-neutral-300 bg-white px-3.5 py-3 text-sm text-neutral-900 shadow-sm transition-shadow placeholder:text-neutral-400 focus:border-neutral-400 focus:outline-none focus:ring-2 focus:ring-neutral-400/20"
@@ -138,6 +140,7 @@ function SignUpForm() {
               type="email"
               required
               autoComplete="email"
+              suppressHydrationWarning
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               className="mt-2 block w-full rounded-xl border border-neutral-300 bg-white px-3.5 py-3 text-sm text-neutral-900 shadow-sm transition-shadow placeholder:text-neutral-400 focus:border-neutral-400 focus:outline-none focus:ring-2 focus:ring-neutral-400/20"
@@ -159,6 +162,7 @@ function SignUpForm() {
               required
               minLength={8}
               autoComplete="new-password"
+              suppressHydrationWarning
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               className="mt-2 block w-full rounded-xl border border-neutral-300 bg-white px-3.5 py-3 text-sm text-neutral-900 shadow-sm transition-shadow placeholder:text-neutral-400 focus:border-neutral-400 focus:outline-none focus:ring-2 focus:ring-neutral-400/20"
@@ -183,6 +187,7 @@ function SignUpForm() {
               required
               minLength={8}
               autoComplete="new-password"
+              suppressHydrationWarning
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
               className="mt-2 block w-full rounded-xl border border-neutral-300 bg-white px-3.5 py-3 text-sm text-neutral-900 shadow-sm transition-shadow placeholder:text-neutral-400 focus:border-neutral-400 focus:outline-none focus:ring-2 focus:ring-neutral-400/20"
@@ -211,6 +216,7 @@ function SignUpForm() {
           <button
             type="submit"
             disabled={loading}
+            suppressHydrationWarning
             className="w-full rounded-xl bg-neutral-900 px-4 py-3 text-sm font-semibold text-white shadow-sm transition-all duration-150 hover:bg-neutral-800 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/50 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 disabled:active:scale-100"
           >
             {loading ? 'Creating account…' : 'Create account'}

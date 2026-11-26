@@ -36,9 +36,13 @@ export async function POST(request) {
     const category = await createCategory(body);
     return NextResponse.json({ success: true, data: category }, { status: 201 });
   } catch (err) {
-    if (err.message.includes('already exists')) {
-      return NextResponse.json({ success: false, error: err.message }, { status: 409 });
+    console.error('[Admin Categories POST Error]:', err);
+    if (err.code === 11000 || err.message?.includes('already exists') || err.message?.includes('duplicate key')) {
+      return NextResponse.json({ success: false, error: 'A category with this name or slug already exists' }, { status: 409 });
     }
-    return NextResponse.json({ success: false, error: 'Internal Server Error' }, { status: 500 });
+    if (err.name === 'ValidationError') {
+      return NextResponse.json({ success: false, error: err.message }, { status: 400 });
+    }
+    return NextResponse.json({ success: false, error: err.message || 'Internal Server Error' }, { status: 500 });
   }
 }

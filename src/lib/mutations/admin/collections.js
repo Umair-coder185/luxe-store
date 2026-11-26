@@ -15,11 +15,20 @@ export async function createCollection(data) {
   }
 
   const payload = { ...data };
+  delete payload._id;
+  delete payload.__v;
+  delete payload.createdAt;
+  delete payload.updatedAt;
+
   if (!payload.startDate) payload.startDate = null;
   if (!payload.endDate) payload.endDate = null;
 
   const collection = await Collection.create(payload);
-  revalidateTag(CACHE_TAGS.COLLECTIONS);
+  try {
+    revalidateTag(CACHE_TAGS.COLLECTIONS);
+  } catch (cacheErr) {
+    console.error('[Admin Collections] revalidateTag error:', cacheErr);
+  }
   return { ...collection.toObject(), _id: collection._id.toString() };
 }
 
@@ -34,13 +43,22 @@ export async function updateCollection(id, data) {
   }
 
   const payload = { ...data };
+  delete payload._id;
+  delete payload.__v;
+  delete payload.createdAt;
+  delete payload.updatedAt;
+
   if (!payload.startDate) payload.startDate = null;
   if (!payload.endDate) payload.endDate = null;
 
   const collection = await Collection.findByIdAndUpdate(id, payload, { new: true, runValidators: true });
   if (!collection) throw new Error('Collection not found');
 
-  revalidateTag(CACHE_TAGS.COLLECTIONS);
+  try {
+    revalidateTag(CACHE_TAGS.COLLECTIONS);
+  } catch (cacheErr) {
+    console.error('[Admin Collections] revalidateTag error:', cacheErr);
+  }
   return { ...collection.toObject(), _id: collection._id.toString() };
 }
 
@@ -57,6 +75,10 @@ export async function deleteCollection(id) {
   }
 
   await Collection.findByIdAndDelete(id);
-  revalidateTag(CACHE_TAGS.COLLECTIONS);
+  try {
+    revalidateTag(CACHE_TAGS.COLLECTIONS);
+  } catch (cacheErr) {
+    console.error('[Admin Collections] revalidateTag error:', cacheErr);
+  }
   return { success: true };
 }

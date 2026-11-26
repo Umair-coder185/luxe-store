@@ -37,13 +37,17 @@ export async function PUT(request, { params }) {
     const collection = await updateCollection(id, body);
     return NextResponse.json({ success: true, data: collection });
   } catch (err) {
-    if (err.message.includes('already exists')) {
-      return NextResponse.json({ success: false, error: err.message }, { status: 409 });
+    console.error('[Admin Collections PUT Error]:', err);
+    if (err.code === 11000 || err.message?.includes('already exists') || err.message?.includes('duplicate key')) {
+      return NextResponse.json({ success: false, error: 'A collection with this slug already exists' }, { status: 409 });
     }
     if (err.message === 'Collection not found') {
       return NextResponse.json({ success: false, error: err.message }, { status: 404 });
     }
-    return NextResponse.json({ success: false, error: 'Internal Server Error' }, { status: 500 });
+    if (err.name === 'ValidationError') {
+      return NextResponse.json({ success: false, error: err.message }, { status: 400 });
+    }
+    return NextResponse.json({ success: false, error: err.message || 'Internal Server Error' }, { status: 500 });
   }
 }
 
@@ -56,12 +60,13 @@ export async function DELETE(request, { params }) {
     await deleteCollection(id);
     return NextResponse.json({ success: true });
   } catch (err) {
+    console.error('[Admin Collections DELETE Error]:', err);
     if (err.message === 'Collection not found') {
       return NextResponse.json({ success: false, error: err.message }, { status: 404 });
     }
     if (err.message.includes('Cannot delete')) {
       return NextResponse.json({ success: false, error: err.message }, { status: 409 });
     }
-    return NextResponse.json({ success: false, error: 'Internal Server Error' }, { status: 500 });
+    return NextResponse.json({ success: false, error: err.message || 'Internal Server Error' }, { status: 500 });
   }
 }

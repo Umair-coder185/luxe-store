@@ -8,6 +8,7 @@ export const LUXURY_TAXONOMY = {
   // === BAGS ===
   bags: {
     name: "Bags",
+
     slug: "bags",
     productType: "Bags",
     parentSlug: "bags",

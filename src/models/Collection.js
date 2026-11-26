@@ -7,7 +7,7 @@ const CollectionSchema = new Schema(
       type: String,
       required: [true, 'Collection name is required'],
       trim: true,
-      maxlength: [50, 'Collection name cannot exceed 50 characters'],
+      maxlength: [100, 'Collection name cannot exceed 100 characters'],
     },
     slug: {
       type: String,
@@ -18,7 +18,7 @@ const CollectionSchema = new Schema(
     },
     description: {
       type: String,
-      maxlength: [500, 'Description cannot exceed 500 characters'],
+      maxlength: [2000, 'Description cannot exceed 2000 characters'],
     },
     image: {
       url: { type: String },
@@ -37,10 +37,9 @@ const CollectionSchema = new Schema(
   },
   {
     timestamps: true,
-    indexes: [
-      { isActive: 1, startDate: -1 },
-    ],
   }
 );
+
+CollectionSchema.index({ isActive: 1, startDate: -1 });
 
 export default mongoose.models.Collection || mongoose.model('Collection', CollectionSchema);

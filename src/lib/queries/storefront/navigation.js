@@ -5,6 +5,18 @@ import Category from '@/models/Category';
 import Brand from '@/models/Brand';
 import { unstable_cache } from 'next/cache';
 import { getCategoryTreeIds, resolveCategoryIdsForSlug } from '@/lib/queries/storefront/categoryTree';
+import { SUBCATEGORIES_BY_PARENT } from '@/constants/taxonomy';
+
+// Navbar "CATEGORIES" column — shared source with Admin → Categories ("Storefront Navbar Categories").
+function buildNavCategoryItems(parentSlug) {
+  return [
+    { name: 'Shop All', href: `/collections/${parentSlug}` },
+    ...(SUBCATEGORIES_BY_PARENT[parentSlug] || []).map((sub) => ({
+      name: sub.name,
+      href: `/collections/${sub.slug}`,
+    })),
+  ];
+}
 
 const MAX_DESIGNERS_PER_SECTION = 8;
 const SEED_IMAGE_PATTERN = /picsum\.photos/i;
@@ -152,15 +164,7 @@ async function buildCuratedNavigation(usedImageUrls = new Set()) {
     'Loewe',
     'Louis Vuitton',
   ]);
-  const bagCategories = [
-    { name: 'Shop All', href: '/collections/bags' },
-    { name: 'Clutches', href: '/collections/clutches' },
-    { name: 'Cross-Body', href: '/collections/cross-body' },
-    { name: 'Evening Bags', href: '/collections/evening-bags' },
-    { name: 'Mini Bags', href: '/collections/mini-bags' },
-    { name: 'Shoulder Bags', href: '/collections/shoulder-bags' },
-    { name: 'Tote Bags', href: '/collections/tote-bags' },
-  ];
+  const bagCategories = buildNavCategoryItems('bags');
   let bagImage = null;
   try {
     const bagIds = await resolveCategoryIdsForSlug('bags');
@@ -182,14 +186,7 @@ async function buildCuratedNavigation(usedImageUrls = new Set()) {
     'Prada',
     'Saint Laurent',
   ]);
-  const shoeCategories = [
-    { name: 'Shop All', href: '/collections/shoes' },
-    { name: 'Boots', href: '/collections/boots' },
-    { name: 'Heels', href: '/collections/heels' },
-    { name: 'Flats', href: '/collections/flats' },
-    { name: 'Sandals', href: '/collections/sandals' },
-    { name: 'Sneakers', href: '/collections/sneakers' },
-  ];
+  const shoeCategories = buildNavCategoryItems('shoes');
   let shoeImage = null;
   try {
     const shoeIds = await resolveCategoryIdsForSlug('shoes');
@@ -211,14 +208,7 @@ async function buildCuratedNavigation(usedImageUrls = new Set()) {
     'Louis Vuitton',
     'Tiffany & Co.',
   ]);
-  const accessoryCategories = [
-    { name: 'Shop All', href: '/collections/accessories' },
-    { name: 'Belts', href: '/collections/belts' },
-    { name: 'Jewellery', href: '/collections/jewellery' },
-    { name: 'Scarves', href: '/collections/scarves' },
-    { name: 'Sunglasses', href: '/collections/sunglasses' },
-    { name: 'Wallets', href: '/collections/wallets' },
-  ];
+  const accessoryCategories = buildNavCategoryItems('accessories');
   let accessoryImage = null;
   try {
     const accIds = await resolveCategoryIdsForSlug('accessories');
@@ -241,14 +231,7 @@ async function buildCuratedNavigation(usedImageUrls = new Set()) {
     'Prada',
     'Zimmermann',
   ]);
-  const clothingCategories = [
-    { name: 'Shop All', href: '/collections/clothing' },
-    { name: 'Dresses', href: '/collections/dresses' },
-    { name: 'Jackets & Coats', href: '/collections/jackets-coats' },
-    { name: 'Knitwear', href: '/collections/knitwear' },
-    { name: 'Tops', href: '/collections/tops' },
-    { name: 'Trousers & Skirts', href: '/collections/trousers-skirts' },
-  ];
+  const clothingCategories = buildNavCategoryItems('clothing');
   let clothingImage = null;
   try {
     const clothIds = await resolveCategoryIdsForSlug('clothing');
